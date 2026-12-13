@@ -3,7 +3,7 @@
 黒をベースに色とりどりの美しい光が降り注ぎ、曲のリズムに合わせてタップして楽しむ、iPad・スマートフォン対応のリズムゲームです。
 
 ## オンラインで遊ぶ（GitHub Pages）
-https://moracchi.github.io/kenchan-music/
+https://moracchi.github.io/kenchan-rhythm/
 
 iPad・スマートフォンのブラウザ（Safari / Chrome）からそのまま遊べます。Safariの共有メニューから「ホーム画面に追加」すると、フルスクリーンアプリのように起動できます。
 
