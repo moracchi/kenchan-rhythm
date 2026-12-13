@@ -70,6 +70,7 @@
       this.ctx = canvas ? canvas.getContext('2d') : null;
       this.motes = [];
       this.running = true;
+      this.theme = 'prism'; // 'prism' | 'gold'
       for (let i = 0; i < 34; i++) {
         this.motes.push({
           angle: Math.random() * Math.PI * 2,
@@ -83,6 +84,10 @@
       this.glowSprites = LANE_COLORS.map((c) => createGlowSprite(c.r, c.g, c.b, 128, true));
     }
 
+    setTheme(theme) {
+      this.theme = theme || 'prism';
+    }
+
     render(tSec) {
       if (!this.ctx || !this.running) return;
       const ctx = this.ctx;
@@ -90,12 +95,19 @@
       const h = this.canvas.height;
       const cx = w / 2;
       const cy = h / 2;
+      const isGold = this.theme === 'gold';
 
-      // Deep velvet black base
+      // Deep velvet black base (indigo-violet for Prism, obsidian-amber for Chess Gold)
       const bg = ctx.createRadialGradient(cx, cy, 10, cx, cy, w * 0.72);
-      bg.addColorStop(0, '#14112e');
-      bg.addColorStop(0.52, '#070614');
-      bg.addColorStop(1, '#020207');
+      if (isGold) {
+        bg.addColorStop(0, '#22170d');
+        bg.addColorStop(0.52, '#0d0914');
+        bg.addColorStop(1, '#020207');
+      } else {
+        bg.addColorStop(0, '#14112e');
+        bg.addColorStop(0.52, '#070614');
+        bg.addColorStop(1, '#020207');
+      }
       ctx.globalCompositeOperation = 'source-over';
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, w, h);
@@ -108,13 +120,32 @@
         const hx = cx + Math.cos(a) * 58;
         const hy = cy + Math.sin(a * 0.85) * 52;
         const sz = 180 + Math.sin(tSec * 1.4 + i) * 24;
-        ctx.globalAlpha = 0.42;
-        ctx.drawImage(this.glowSprites[i], hx - sz / 2, hy - sz / 2, sz, sz);
+        const sprIdx = isGold ? (i % 2 === 0 ? 2 : (i === 1 ? 0 : 3)) : i;
+        ctx.globalAlpha = isGold && sprIdx === 2 ? 0.5 : 0.42;
+        ctx.drawImage(this.glowSprites[sprIdx], hx - sz / 2, hy - sz / 2, sz, sz);
+      }
+
+      // Subtle diamond checker lattice glint on Chess Gold theme
+      if (isGold) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(Math.PI / 4 + Math.sin(tSec * 0.25) * 0.06);
+        ctx.strokeStyle = 'rgba(255, 212, 71, 0.09)';
+        ctx.lineWidth = 1;
+        for (let g = -120; g <= 120; g += 30) {
+          ctx.beginPath();
+          ctx.moveTo(g, -120);
+          ctx.lineTo(g, 120);
+          ctx.moveTo(-120, g);
+          ctx.lineTo(120, g);
+          ctx.stroke();
+        }
+        ctx.restore();
       }
 
       // Sweeping silky light ribbons
       for (let r = 0; r < 3; r++) {
-        const c = LANE_COLORS[r];
+        const c = isGold ? LANE_COLORS[[2, 0, 1][r]] : LANE_COLORS[r];
         ctx.save();
         ctx.beginPath();
         for (let x = -10; x <= w + 10; x += 8) {
@@ -140,14 +171,16 @@
         ctx.scale(1, 0.58 + k * 0.14);
         ctx.beginPath();
         ctx.arc(0, 0, 108 - k * 14, 0, Math.PI * 2);
-        ctx.strokeStyle = k === 0 ? 'rgba(0,245,255,0.34)' : 'rgba(255,46,147,0.3)';
+        ctx.strokeStyle = isGold
+          ? (k === 0 ? 'rgba(255,212,71,0.4)' : 'rgba(0,245,255,0.3)')
+          : (k === 0 ? 'rgba(0,245,255,0.34)' : 'rgba(255,46,147,0.3)');
         ctx.lineWidth = 1.6;
         ctx.stroke();
         ctx.restore();
       }
       ctx.restore();
 
-      // Rotating central crystal prism
+      // Rotating central crystal prism (Diamond for Prism, Hex-Crown Jewel for Chess Gold)
       ctx.save();
       ctx.translate(cx, cy);
       const bob = Math.sin(tSec * 1.9) * 5;
@@ -155,31 +188,52 @@
       const tilt = Math.sin(tSec * 0.7) * 0.14;
       ctx.rotate(tilt);
 
-      const rx = 56;
-      const ry = 84;
+      const rx = 58;
+      const ry = 82;
       const facetOffset = Math.sin(tSec * 1.15) * 20;
 
-      // Prism fill
       const pGrad = ctx.createLinearGradient(-rx, -ry, rx, ry);
-      pGrad.addColorStop(0, 'rgba(0, 245, 255, 0.34)');
-      pGrad.addColorStop(0.5, 'rgba(168, 85, 247, 0.22)');
-      pGrad.addColorStop(1, 'rgba(255, 46, 147, 0.36)');
+      if (isGold) {
+        pGrad.addColorStop(0, 'rgba(255, 212, 71, 0.36)');
+        pGrad.addColorStop(0.5, 'rgba(0, 245, 255, 0.2)');
+        pGrad.addColorStop(1, 'rgba(168, 85, 247, 0.34)');
+      } else {
+        pGrad.addColorStop(0, 'rgba(0, 245, 255, 0.34)');
+        pGrad.addColorStop(0.5, 'rgba(168, 85, 247, 0.22)');
+        pGrad.addColorStop(1, 'rgba(255, 46, 147, 0.36)');
+      }
 
       ctx.beginPath();
-      ctx.moveTo(0, -ry);
-      ctx.lineTo(rx, 0);
-      ctx.lineTo(0, ry);
-      ctx.lineTo(-rx, 0);
+      if (isGold) {
+        // Faceted royal hexagon crystal
+        ctx.moveTo(0, -ry);
+        ctx.lineTo(rx, -ry * 0.38);
+        ctx.lineTo(rx, ry * 0.38);
+        ctx.lineTo(0, ry);
+        ctx.lineTo(-rx, ry * 0.38);
+        ctx.lineTo(-rx, -ry * 0.38);
+      } else {
+        ctx.moveTo(0, -ry);
+        ctx.lineTo(rx, 0);
+        ctx.lineTo(0, ry);
+        ctx.lineTo(-rx, 0);
+      }
       ctx.closePath();
       ctx.fillStyle = pGrad;
       ctx.fill();
 
-      // Crisp iridescent stroke
       const sGrad = ctx.createLinearGradient(-rx, -ry, rx, ry);
-      sGrad.addColorStop(0, '#00F5FF');
-      sGrad.addColorStop(0.35, '#FFFFFF');
-      sGrad.addColorStop(0.7, '#FF2E93');
-      sGrad.addColorStop(1, '#FFD447');
+      if (isGold) {
+        sGrad.addColorStop(0, '#FFD447');
+        sGrad.addColorStop(0.35, '#FFFFFF');
+        sGrad.addColorStop(0.7, '#00F5FF');
+        sGrad.addColorStop(1, '#A855F7');
+      } else {
+        sGrad.addColorStop(0, '#00F5FF');
+        sGrad.addColorStop(0.35, '#FFFFFF');
+        sGrad.addColorStop(0.7, '#FF2E93');
+        sGrad.addColorStop(1, '#FFD447');
+      }
       ctx.strokeStyle = sGrad;
       ctx.lineWidth = 2.4;
       ctx.stroke();
@@ -195,7 +249,6 @@
       ctx.lineTo(rx, 0);
       ctx.stroke();
 
-      // Radiant center core star
       const corePulse = 24 + Math.sin(tSec * 3.8) * 5;
       drawStarFlare(ctx, facetOffset * 0.45, 0, corePulse * 1.8, 0.92, tSec * 0.5, '#FFFFFF');
       ctx.restore();
@@ -752,8 +805,8 @@
       }
 
       // Beat-synced horizontal pulse guide lines scrolling down cleanly
-      const beatDur = global.KenchanBeatmap ? global.KenchanBeatmap.BEAT_DUR : 0.5263158;
-      const offset = global.KenchanBeatmap ? global.KenchanBeatmap.OFFSET : 0.316;
+      const beatDur = state.beatDur || (global.KenchanBeatmap ? global.KenchanBeatmap.BEAT_DUR : 0.5263158);
+      const offset = state.offset !== undefined ? state.offset : (global.KenchanBeatmap ? global.KenchanBeatmap.OFFSET : 0.316);
       const travelTime = this._getTravelTime(state.noteSpeed);
       const songTime = state.songTime;
       const firstBeat = Math.max(0, Math.floor((songTime - 0.1 - offset) / beatDur));
@@ -1053,8 +1106,8 @@
 
     _drawReceptors(ctx, t, state) {
       const { hitY, noteRadius, laneW } = this.layout;
-      const beatDur = global.KenchanBeatmap ? global.KenchanBeatmap.BEAT_DUR : 0.5263158;
-      const offset = global.KenchanBeatmap ? global.KenchanBeatmap.OFFSET : 0.316;
+      const beatDur = state.beatDur || (global.KenchanBeatmap ? global.KenchanBeatmap.BEAT_DUR : 0.5263158);
+      const offset = state.offset !== undefined ? state.offset : (global.KenchanBeatmap ? global.KenchanBeatmap.OFFSET : 0.316);
       const beatFrac = (((state.songTime - offset) / beatDur) % 1 + 1) % 1;
       const beatPulse = Math.pow(1 - beatFrac, 3.2);
 

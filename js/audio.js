@@ -1,23 +1,22 @@
 /**
- * けんちゃんミュージック — Precision Web Audio Engine
- * Engineered for iPad / iPhone (iOS Safari) + Android + Desktop:
- *  - Decodes MP3 to AudioBuffer for sample-accurate timing & AnalyserNode visuals
- *  - Automatically unlocks iOS AudioContext + sets audioSession='playback' (iOS 17+)
- *  - Supports sample-accurate negative pre-roll lead-in scheduling
- *  - Includes clean <audio> element fallback if opened directly via file://
- *  - Synthesizes crystalline pentatonic tap chimes with near-zero latency
+ * けんちゃんミュージック — Multi-Song Precision Web Audio Engine
+ * Features per-song AudioBuffer caching for instant track switching,
+ * iOS Safari audio unlock + audioSession='playback', sample-accurate lead-in,
+ * AnalyserNode real-time spectrum metrics, and crystalline pentatonic tap chimes.
  */
 (function (global) {
   'use strict';
 
-  const AUDIO_URL = 'assets/audio/kenchan-music.mp3';
-
-  // Harmonious pentatonic crystal frequencies mapped to the 4 lanes (F# / B-flat / warm shimmer)
   const LANE_FREQS = [523.25, 659.25, 783.99, 1046.5]; // C5, E5, G5, C6
 
   class AudioEngine {
     constructor() {
       this.ctx = null;
+      this.buffers = new Map();       // songId -> AudioBuffer
+      this.rawBuffers = new Map();    // songId -> ArrayBuffer (pending decode)
+      this.loadingSongs = new Map();  // songId -> Promise
+
+      this.currentSong = null;
       this.buffer = null;
       this.source = null;
       this.musicGain = null;
@@ -25,9 +24,7 @@
       this.analyser = null;
       this.freqData = null;
 
-      this.rawArrayBuffer = null;
       this.isReady = false;
-      this.isLoading = false;
       this.useFallback = false;
       this.fallbackEl = document.getElementById('fallbackAudio');
 
@@ -42,7 +39,6 @@
       this.onEnded = null;
       this._endedFired = false;
 
-      // Live audio energy metrics for visuals
       this.energy = {
         bass: 0,
         mid: 0,
@@ -90,7 +86,6 @@
           await ctx.resume();
         } catch (_) {}
       }
-      // Play a 1-sample silent buffer to guarantee iOS Safari hardware audio unlock
       if (ctx) {
         try {
           const silent = ctx.createBuffer(1, 1, 22050);
@@ -100,52 +95,86 @@
           node.start(0);
         } catch (_) {}
       }
-      // Decode pending ArrayBuffer if fetched prior to gesture
-      if (!this.buffer && this.rawArrayBuffer && ctx && !this.useFallback) {
-        await this._decodeNow();
+      // Decode pending buffer for current song if fetched prior to gesture
+      if (this.currentSong && !this.buffers.has(this.currentSong.id) && this.rawBuffers.has(this.currentSong.id) && ctx && !this.useFallback) {
+        await this._decodeSong(this.currentSong.id);
       }
     }
 
-    async preload(onStatus) {
-      if (this.isReady || this.isLoading) return;
-      this.isLoading = true;
+    async preloadSong(song, onStatus) {
+      if (!song) return;
+      this.currentSong = song;
       const emit = (state, text) => {
-        if (onStatus) onStatus(state, text);
+        if (onStatus) onStatus(state, text, song.id);
       };
 
-      try {
-        emit('loading', '音楽データを読み込み中...');
-        const res = await fetch(AUDIO_URL);
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        this.rawArrayBuffer = await res.arrayBuffer();
-
-        // Try decoding right away (works on Chrome/Firefox/modern Safari; if suspended, will retry on unlock)
-        emit('loading', '波形をデコード中...');
-        const ctx = this.ensureContext();
-        if (ctx) {
-          await this._decodeNow();
-        }
+      // Instant hit from in-memory decoded cache
+      if (this.buffers.has(song.id)) {
+        this.buffer = this.buffers.get(song.id);
         this.isReady = true;
-        emit('ready', '準備OK！タップしてスタート');
-      } catch (err) {
-        // Likely file:// CORS block — gracefully fall back to HTMLAudioElement
-        console.warn('[AudioEngine] Falling back to <audio>:', err);
-        this.useFallback = true;
-        if (this.fallbackEl && !this.fallbackEl.getAttribute('src')) {
-          this.fallbackEl.setAttribute('src', AUDIO_URL);
-          this.fallbackEl.load();
-        }
-        this.isReady = true;
-        emit('ready', '準備OK（互換オーディオモード）');
-      } finally {
-        this.isLoading = false;
+        emit('ready', `「${song.title}」準備OK！`);
+        return;
       }
+
+      if (this.loadingSongs.has(song.id)) {
+        emit('loading', `「${song.title}」読み込み中...`);
+        await this.loadingSongs.get(song.id);
+        if (this.currentSong && this.currentSong.id === song.id) {
+          this.buffer = this.buffers.get(song.id) || null;
+          this.isReady = true;
+          emit('ready', this.useFallback ? `「${song.title}」準備OK（互換モード）` : `「${song.title}」準備OK！`);
+        }
+        return;
+      }
+
+      this.isReady = false;
+      const task = (async () => {
+        try {
+          emit('loading', `「${song.title}」読み込み中...`);
+          const res = await fetch(song.audioUrl);
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          const arr = await res.arrayBuffer();
+          this.rawBuffers.set(song.id, arr);
+
+          if (this.currentSong && this.currentSong.id === song.id) {
+            emit('loading', `「${song.title}」波形をデコード中...`);
+          }
+          const ctx = this.ensureContext();
+          if (ctx) {
+            await this._decodeSong(song.id);
+          }
+          if (this.currentSong && this.currentSong.id === song.id) {
+            this.buffer = this.buffers.get(song.id) || null;
+            this.isReady = true;
+            emit('ready', `「${song.title}」準備OK！`);
+          }
+        } catch (err) {
+          console.warn('[AudioEngine] Falling back to <audio> for', song.id, err);
+          this.useFallback = true;
+          if (this.fallbackEl) {
+            this.fallbackEl.setAttribute('src', song.audioUrl);
+            this.fallbackEl.load();
+          }
+          if (this.currentSong && this.currentSong.id === song.id) {
+            this.isReady = true;
+            emit('ready', `「${song.title}」準備OK（互換モード）`);
+          }
+        } finally {
+          this.loadingSongs.delete(song.id);
+        }
+      })();
+
+      this.loadingSongs.set(song.id, task);
+      await task;
     }
 
-    async _decodeNow() {
-      if (!this.rawArrayBuffer || !this.ctx) return;
-      const copy = this.rawArrayBuffer.slice(0);
-      this.buffer = await this.ctx.decodeAudioData(copy);
+    async _decodeSong(songId) {
+      const raw = this.rawBuffers.get(songId);
+      if (!raw || !this.ctx) return;
+      const copy = raw.slice(0);
+      const decoded = await this.ctx.decodeAudioData(copy);
+      this.buffers.set(songId, decoded);
+      this.rawBuffers.delete(songId);
     }
 
     setSfxVolume(vol) {
@@ -160,13 +189,17 @@
       if (this.fallbackEl && isFinite(this.fallbackEl.duration) && this.fallbackEl.duration > 0) {
         return this.fallbackEl.duration;
       }
-      return global.KenchanBeatmap ? global.KenchanBeatmap.SONG_DURATION : 209.8;
+      return this.currentSong ? this.currentSong.duration : 209.8;
     }
 
-    /**
-     * Start playback with a negative lead-in (in seconds) so notes glide from top cleanly.
-     */
-    async start(leadInSec = 1.8) {
+    async start(song, leadInSec = 1.85) {
+      if (song) {
+        this.currentSong = song;
+        if (!this.buffers.has(song.id) && !this.useFallback) {
+          await this.preloadSong(song);
+        }
+        this.buffer = this.buffers.get(song.id) || null;
+      }
       await this.unlock();
       this.stop();
       this._endedFired = false;
@@ -176,14 +209,17 @@
         this.startCtxTime = now + leadInSec;
         this._spawnSource(this.startCtxTime, 0);
         this.isPlaying = true;
-      } else if (this.fallbackEl) {
+      } else if (this.fallbackEl && this.currentSong) {
         this.useFallback = true;
+        if (this.fallbackEl.getAttribute('src') !== this.currentSong.audioUrl) {
+          this.fallbackEl.setAttribute('src', this.currentSong.audioUrl);
+          this.fallbackEl.load();
+        }
         this.fallbackEl.currentTime = 0;
         this.fallbackLeadInSec = leadInSec;
         this.fallbackLeadStartPerf = performance.now();
         this.fallbackStarted = false;
         this.isPlaying = true;
-        // Prime iOS <audio> inside user gesture by briefly pausing after load
         try {
           const p = this.fallbackEl.play();
           if (p && p.then) {
@@ -278,9 +314,6 @@
       }
     }
 
-    /**
-     * Returns current song timestamp in seconds (negative during lead-in).
-     */
     getSongTime() {
       if (!this.isPlaying) return this.pausedSongTime;
 
@@ -309,9 +342,6 @@
       return 0;
     }
 
-    /**
-     * Update live spectrum/energy metrics for canvas light effects.
-     */
     updateEnergy(songTime) {
       const e = this.energy;
       if (this.analyser && this.freqData && this.isPlaying && !this.useFallback && songTime >= 0) {
@@ -339,9 +369,9 @@
           e.bins[b] = e.bins[b] * 0.62 + val * 0.38;
         }
       } else {
-        // Gentle rhythmic synthetic fallback pulse (also drives serene title screen!)
         const now = performance.now() / 1000;
-        const beatPhase = ((now * (114 / 60)) % 1);
+        const bpm = this.currentSong ? this.currentSong.bpm : 114;
+        const beatPhase = ((now * (bpm / 60)) % 1);
         const beatEnv = Math.pow(1 - beatPhase, 3.2);
         const activeBoost = (this.isPlaying && songTime >= 0) ? 0.55 : 0.22;
         e.bass = activeBoost * (0.35 + 0.65 * beatEnv);
@@ -357,9 +387,6 @@
       return e;
     }
 
-    /**
-     * Synthesize a silky luminous crystal chime on note hit.
-     */
     playHitChime(lane, judgment) {
       if (this.sfxVolume <= 0.01) return;
       const ctx = this.ensureContext();
@@ -370,7 +397,6 @@
       const isPerfect = judgment === 'PERFECT';
       const isGood = judgment === 'GOOD';
 
-      // Soft crystalline bell harmonic
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = isPerfect ? 'triangle' : 'sine';
@@ -387,7 +413,6 @@
       osc.start(now);
       osc.stop(now + 0.18);
 
-      // Subtle sparkling overtone shimmer for PERFECT hits
       if (isPerfect) {
         const osc2 = ctx.createOscillator();
         const gain2 = ctx.createGain();
@@ -403,9 +428,6 @@
       }
     }
 
-    /**
-     * Subtle soft click when tapping an empty lane.
-     */
     playTapTick(lane) {
       if (this.sfxVolume <= 0.01) return;
       const ctx = this.ensureContext();

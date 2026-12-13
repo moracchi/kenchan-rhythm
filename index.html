@@ -35,7 +35,7 @@
           </svg>
         </button>
         <div class="hud-track-meta">
-          <div class="hud-track-title">けんちゃんミュージック</div>
+          <div id="hudTrackTitle" class="hud-track-title">けんちゃんミュージック</div>
           <div class="hud-badges">
             <span id="hudDiffBadge" class="badge badge-diff">NORMAL</span>
             <span id="hudAutoBadge" class="badge badge-auto hidden">AUTO 観賞</span>
@@ -56,10 +56,10 @@
       </div>
     </header>
 
-    <!-- Floating Section Mood Label (whisper-soft glow during song transitions) -->
+    <!-- Floating Section Mood Label -->
     <div id="sectionBanner" class="section-banner" aria-live="polite"></div>
 
-    <!-- Center Combo Display (floats gracefully above upper-middle stage) -->
+    <!-- Center Combo Display -->
     <div id="comboDisplay" class="combo-display hidden" aria-hidden="true">
       <div id="comboCount" class="combo-count">0</div>
       <div class="combo-label">COMBO</div>
@@ -74,27 +74,53 @@
     <main id="titleScreen" class="overlay-screen title-screen">
       <div class="title-card glass-panel">
         <div class="title-top-bar">
-          <span class="pill-tag">LUMINOUS RHYTHM</span>
-          <button id="titleSettingsBtn" class="icon-btn glass-pill" type="button" aria-label="設定">
-            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <circle cx="12" cy="12" r="3.2"/>
-              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-            </svg>
-          </button>
+          <div class="title-brand">
+            <span class="pill-tag">LUMINOUS RHYTHM</span>
+            <h1 class="brand-heading">けんちゃんミュージック</h1>
+          </div>
+          <div class="top-bar-actions">
+            <button id="titleRankingBtn" class="icon-btn glass-pill" type="button" aria-label="曲別ランキング" title="曲別ランキングを見る">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
+                <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
+                <path d="M4 22h16"/>
+                <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>
+                <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>
+                <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
+              </svg>
+            </button>
+            <button id="titleSettingsBtn" class="icon-btn glass-pill" type="button" aria-label="設定" title="ゲーム設定">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="3.2"/>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+              </svg>
+            </button>
+          </div>
         </div>
 
+        <!-- STEP 1: SONG SELECTOR -->
+        <section class="song-selector-section" aria-label="曲を選ぶ">
+          <div class="section-mini-label">SELECT TRACK — 曲を選ぶ</div>
+          <div id="songList" class="song-list" role="radiogroup" aria-label="楽曲選択"></div>
+        </section>
+
+        <!-- SELECTED SONG HERO & CONTROLS -->
         <div class="title-hero">
-          <!-- Bespoke Animated Crystal Prism Jacket Art -->
-          <div class="jacket-frame">
-            <canvas id="jacketCanvas" width="320" height="320" aria-hidden="true"></canvas>
-            <div class="jacket-sheen"></div>
-            <div class="jacket-bpm">114 BPM • 3:29</div>
+          <!-- Left: Animated Crystal Prism Jacket Art -->
+          <div class="jacket-col">
+            <div class="jacket-frame">
+              <canvas id="jacketCanvas" width="320" height="320" aria-hidden="true"></canvas>
+              <div class="jacket-sheen"></div>
+              <div id="jacketBpm" class="jacket-bpm">114 BPM • 3:29</div>
+            </div>
+            <div class="selected-song-caption">
+              <div id="selectedSongTitle" class="selected-song-title">けんちゃんミュージック</div>
+              <div id="selectedSongArtist" class="selected-song-artist">オリジナルポップ</div>
+            </div>
           </div>
 
+          <!-- Right: Difficulty, Per-Song Score Ranking & Start Actions -->
           <div class="title-info">
-            <h1 class="game-title">けんちゃん<br class="title-br"/>ミュージック</h1>
-            <p class="game-subtitle">光の粒が降りそそぐリズムステージ</p>
-
             <!-- Difficulty Selector -->
             <div class="diff-selector" role="radiogroup" aria-label="難易度選択">
               <button class="diff-btn" data-diff="easy" type="button" role="radio" aria-checked="false">
@@ -114,11 +140,16 @@
               </button>
             </div>
 
-            <!-- Best Record Strip -->
-            <div id="bestRecordRow" class="best-record-row">
-              <span class="best-label">BEST SCORE</span>
-              <span id="bestScoreValue" class="best-value">---</span>
-              <span id="bestRankBadge" class="best-rank hidden">-</span>
+            <!-- Per-Song Score Ranking Preview (TOP 3) -->
+            <div class="ranking-preview-box">
+              <div class="ranking-preview-head">
+                <span class="ranking-preview-title">
+                  <span class="crown-icon" aria-hidden="true">✦</span>
+                  <span id="rankingPreviewLabel">スコアランキング TOP 3</span>
+                </span>
+                <button id="openFullRankingBtn" class="ranking-more-btn" type="button">全順位 ▸</button>
+              </div>
+              <div id="titleRankingList" class="ranking-mini-list"></div>
             </div>
 
             <!-- Primary Actions -->
@@ -139,20 +170,57 @@
               </button>
             </div>
 
-            <!-- Subtle Controls Hint -->
+            <!-- Controls Hint -->
             <p class="controls-hint">
               下の光のリングをリズムよくタップ（マルチタッチ対応 / PCは <kbd>D</kbd> <kbd>F</kbd> <kbd>J</kbd> <kbd>K</kbd>）
             </p>
           </div>
         </div>
 
-        <!-- Audio Loading Indicator (shown briefly while decoding MP3) -->
+        <!-- Audio Loading Indicator -->
         <div id="audioStatus" class="audio-status">
           <span class="status-dot"></span>
           <span id="audioStatusText">音楽データを準備中...</span>
         </div>
       </div>
     </main>
+
+    <!-- FULL PER-SONG RANKING MODAL -->
+    <div id="rankingOverlay" class="overlay-screen modal-overlay hidden" role="dialog" aria-modal="true" aria-label="曲別スコアランキング">
+      <div class="modal-card glass-panel ranking-modal-card">
+        <div class="settings-header">
+          <div>
+            <div class="modal-eyebrow">SCORE RANKING</div>
+            <h2 class="modal-title">曲別ランキング</h2>
+          </div>
+          <button id="closeRankingBtn" class="icon-btn glass-pill" type="button" aria-label="閉じる">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="6" y1="6" x2="18" y2="18"/>
+              <line x1="18" y1="6" x2="6" y2="18"/>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Song Tabs -->
+        <div id="rankingSongTabs" class="ranking-song-tabs" role="tablist" aria-label="曲切り替え"></div>
+
+        <!-- Difficulty Filter -->
+        <div class="ranking-diff-filter" role="tablist" aria-label="難易度フィルター">
+          <button class="filter-pill active" data-filter="all" type="button">すべて</button>
+          <button class="filter-pill" data-filter="easy" type="button">EASY</button>
+          <button class="filter-pill" data-filter="normal" type="button">NORMAL</button>
+          <button class="filter-pill" data-filter="hard" type="button">HARD</button>
+        </div>
+
+        <!-- Ranking Table List -->
+        <div id="rankingModalList" class="ranking-full-list"></div>
+
+        <button id="closeRankingFooterBtn" class="btn-primary full-width" type="button">
+          <span class="btn-glow"></span>
+          <span>閉じる</span>
+        </button>
+      </div>
+    </div>
 
     <!-- PAUSE MODAL -->
     <div id="pauseOverlay" class="overlay-screen modal-overlay hidden" role="dialog" aria-modal="true" aria-label="一時停止">
@@ -166,7 +234,7 @@
           </button>
           <button id="restartBtn" class="btn-secondary full-width" type="button">はじめからやり直す</button>
           <button id="pauseSettingsBtn" class="btn-secondary full-width" type="button">設定を調整する</button>
-          <button id="quitBtn" class="btn-ghost full-width" type="button">タイトルへ戻る</button>
+          <button id="quitBtn" class="btn-ghost full-width" type="button">タイトル・曲選択へ戻る</button>
         </div>
       </div>
     </div>
@@ -237,11 +305,11 @@
       <div class="result-card glass-panel">
         <div class="result-header">
           <div class="result-eyebrow">STAGE CLEAR</div>
-          <h2 class="result-track">けんちゃんミュージック</h2>
+          <h2 id="resTrackTitle" class="result-track">けんちゃんミュージック</h2>
           <div class="result-meta-badges">
             <span id="resDiffBadge" class="badge badge-diff">NORMAL</span>
             <span id="resSpecialBadge" class="badge badge-special hidden">FULL COMBO</span>
-            <span id="resNewBestBadge" class="badge badge-newbest hidden">NEW RECORD!</span>
+            <span id="resRankInBadge" class="badge badge-newbest hidden">ランキング 1位！</span>
           </div>
         </div>
 
@@ -281,12 +349,24 @@
           </div>
         </div>
 
+        <!-- Per-Song Ranking Summary right inside Results -->
+        <div class="result-ranking-box">
+          <div class="ranking-preview-head">
+            <span class="ranking-preview-title">
+              <span class="crown-icon" aria-hidden="true">✦</span>
+              <span>この曲のランキング TOP 5</span>
+            </span>
+            <button id="resAllRankingBtn" class="ranking-more-btn" type="button">曲別ランキング ▸</button>
+          </div>
+          <div id="resultRankingList" class="ranking-mini-list"></div>
+        </div>
+
         <div class="result-actions">
           <button id="retryBtn" class="btn-primary" type="button">
             <span class="btn-glow"></span>
             <span>もういちど</span>
           </button>
-          <button id="resTitleBtn" class="btn-secondary" type="button">タイトルへ</button>
+          <button id="resTitleBtn" class="btn-secondary" type="button">曲選択へ</button>
         </div>
       </div>
     </div>

@@ -1,15 +1,16 @@
 /**
- * けんちゃんミュージック — Main Game Controller
- * Handles multi-touch (iPad/Smartphone) + keyboard input, precision timing judgments,
- * hold notes, AUTO watch mode, scoring/ranks, persistence, and UI state transitions.
+ * けんちゃんミュージック — Multi-Song Main Game Controller
+ * Handles song selection, per-song score rankings (localStorage), multi-touch + keyboard input,
+ * precision timing judgments, hold notes, AUTO watch mode, and UI transitions.
  */
 (function () {
   'use strict';
 
   const STORAGE_SETTINGS_KEY = 'kenchan_music_settings_v1';
-  const STORAGE_RECORDS_KEY = 'kenchan_music_records_v1';
+  const STORAGE_LEGACY_RECORDS_KEY = 'kenchan_music_records_v1';
+  const STORAGE_RANKINGS_KEY = 'kenchan_music_rankings_v2';
+  const MAX_RANKING_ENTRIES = 10;
 
-  // Timing windows in seconds (generous & rewarding for touchscreens while strongly rewarding accuracy)
   const WIN_PERFECT = 0.055;
   const WIN_GREAT   = 0.108;
   const WIN_GOOD    = 0.158;
@@ -30,6 +31,7 @@
 
     hud: document.getElementById('hud'),
     pauseBtn: document.getElementById('pauseBtn'),
+    hudTrackTitle: document.getElementById('hudTrackTitle'),
     hudDiffBadge: document.getElementById('hudDiffBadge'),
     hudAutoBadge: document.getElementById('hudAutoBadge'),
     hudFeverBadge: document.getElementById('hudFeverBadge'),
@@ -44,18 +46,31 @@
     countdownNumber: document.getElementById('countdownNumber'),
 
     titleScreen: document.getElementById('titleScreen'),
+    titleRankingBtn: document.getElementById('titleRankingBtn'),
     titleSettingsBtn: document.getElementById('titleSettingsBtn'),
+    songList: document.getElementById('songList'),
+    jacketBpm: document.getElementById('jacketBpm'),
+    selectedSongTitle: document.getElementById('selectedSongTitle'),
+    selectedSongArtist: document.getElementById('selectedSongArtist'),
     diffBtns: Array.from(document.querySelectorAll('.diff-btn')),
     metaEasy: document.getElementById('metaEasy'),
     metaNormal: document.getElementById('metaNormal'),
     metaHard: document.getElementById('metaHard'),
-    bestScoreValue: document.getElementById('bestScoreValue'),
-    bestRankBadge: document.getElementById('bestRankBadge'),
+    rankingPreviewLabel: document.getElementById('rankingPreviewLabel'),
+    titleRankingList: document.getElementById('titleRankingList'),
+    openFullRankingBtn: document.getElementById('openFullRankingBtn'),
     startBtn: document.getElementById('startBtn'),
     startBtnText: document.getElementById('startBtnText'),
     autoPlayBtn: document.getElementById('autoPlayBtn'),
     audioStatus: document.getElementById('audioStatus'),
     audioStatusText: document.getElementById('audioStatusText'),
+
+    rankingOverlay: document.getElementById('rankingOverlay'),
+    closeRankingBtn: document.getElementById('closeRankingBtn'),
+    closeRankingFooterBtn: document.getElementById('closeRankingFooterBtn'),
+    rankingSongTabs: document.getElementById('rankingSongTabs'),
+    rankingFilterBtns: Array.from(document.querySelectorAll('.filter-pill')),
+    rankingModalList: document.getElementById('rankingModalList'),
 
     pauseOverlay: document.getElementById('pauseOverlay'),
     resumeBtn: document.getElementById('resumeBtn'),
@@ -76,9 +91,10 @@
     fxStdBtn: document.getElementById('fxStdBtn'),
 
     resultOverlay: document.getElementById('resultOverlay'),
+    resTrackTitle: document.getElementById('resTrackTitle'),
     resDiffBadge: document.getElementById('resDiffBadge'),
     resSpecialBadge: document.getElementById('resSpecialBadge'),
-    resNewBestBadge: document.getElementById('resNewBestBadge'),
+    resRankInBadge: document.getElementById('resRankInBadge'),
     resRankRing: document.getElementById('resRankRing'),
     resRank: document.getElementById('resRank'),
     resScore: document.getElementById('resScore'),
@@ -88,17 +104,19 @@
     resGreat: document.getElementById('resGreat'),
     resGood: document.getElementById('resGood'),
     resMiss: document.getElementById('resMiss'),
+    resAllRankingBtn: document.getElementById('resAllRankingBtn'),
+    resultRankingList: document.getElementById('resultRankingList'),
     retryBtn: document.getElementById('retryBtn'),
     resTitleBtn: document.getElementById('resTitleBtn')
   };
 
-  // Persistent Settings & High Scores
+  // Persistent Storage Helpers
   function loadJson(key, fallback) {
     try {
       const raw = localStorage.getItem(key);
-      return raw ? Object.assign({}, fallback, JSON.parse(raw)) : Object.assign({}, fallback);
+      return raw ? JSON.parse(raw) : fallback;
     } catch (_) {
-      return Object.assign({}, fallback);
+      return fallback;
     }
   }
 
@@ -108,27 +126,65 @@
     } catch (_) {}
   }
 
-  const settings = loadJson(STORAGE_SETTINGS_KEY, {
+  const settings = Object.assign({
     noteSpeed: 1.5,
     offsetMs: 0,
     sfxVolume: 45,
     richEffects: true
-  });
+  }, loadJson(STORAGE_SETTINGS_KEY, {}));
 
-  const records = loadJson(STORAGE_RECORDS_KEY, {
-    easy: null,
-    normal: null,
-    hard: null
-  });
+  // Per-song score rankings map: { [songId]: Array<RankingEntry> }
+  function loadRankings() {
+    const map = loadJson(STORAGE_RANKINGS_KEY, null);
+    if (map && typeof map === 'object') {
+      window.KenchanBeatmap.SONGS.forEach((s) => {
+        if (!Array.isArray(map[s.id])) map[s.id] = [];
+      });
+      return map;
+    }
+
+    // Initialize clean map & migrate any v1 high scores into Song 1
+    const fresh = {};
+    window.KenchanBeatmap.SONGS.forEach((s) => { fresh[s.id] = []; });
+
+    const legacy = loadJson(STORAGE_LEGACY_RECORDS_KEY, null);
+    if (legacy && typeof legacy === 'object') {
+      ['easy', 'normal', 'hard'].forEach((diff) => {
+        const rec = legacy[diff];
+        if (rec && rec.score > 0) {
+          fresh['kenchan-music'].push({
+            id: 'migrated_' + diff,
+            score: rec.score,
+            rank: rec.rank || 'A',
+            difficulty: diff,
+            acc: rec.acc || 100,
+            maxCombo: rec.maxCombo || 0,
+            special: null,
+            date: ''
+          });
+        }
+      });
+      sortRankingList(fresh['kenchan-music']);
+      saveJson(STORAGE_RANKINGS_KEY, fresh);
+    }
+    return fresh;
+  }
+
+  function sortRankingList(list) {
+    list.sort((a, b) => (b.score - a.score) || (b.acc - a.acc) || (b.maxCombo - a.maxCombo));
+  }
+
+  const rankings = loadRankings();
 
   // Core Subsystems
   const audio = new window.KenchanAudio();
   const stage = new window.KenchanVisuals.StageRenderer(dom.stageCanvas);
   const jacket = new window.KenchanVisuals.JacketRenderer(dom.jacketCanvas);
 
-  // Runtime Game State
+  // Runtime State
   const state = {
     mode: 'title', // 'title' | 'playing' | 'paused' | 'countdown' | 'result'
+    songId: window.KenchanBeatmap.SONGS[0].id,
     difficulty: 'normal',
     autoPlay: false,
     chart: null,
@@ -145,13 +201,19 @@
     sectionBannerTimer: null,
     countdownTimer: null,
     settingsReturnTo: 'title',
+    rankingModalSongId: window.KenchanBeatmap.SONGS[0].id,
+    rankingModalFilter: 'all',
     finishTriggered: false
   };
 
   // Multi-touch & Keyboard Tracking
-  const activePointers = new Map(); // pointerId -> laneIndex
-  const activeKeys = new Map();     // keyCode -> laneIndex
+  const activePointers = new Map();
+  const activeKeys = new Map();
   const laneDownCounts = [0, 0, 0, 0];
+
+  function getSelectedSong() {
+    return window.KenchanBeatmap.getSongById(state.songId);
+  }
 
   // ===========================================================================
   // INITIALIZATION
@@ -159,17 +221,10 @@
   function init() {
     applySettingsToEngine();
     syncSettingsUI();
-    populateDifficultyMeta();
+    renderSongSelector();
+    selectSong(state.songId);
     selectDifficulty('normal');
     bindEvents();
-
-    // Start preloading audio immediately (friendly status indicator on title)
-    audio.preload((status, msg) => {
-      dom.audioStatusText.textContent = msg;
-      dom.audioStatus.classList.remove('ready', 'error');
-      if (status === 'ready') dom.audioStatus.classList.add('ready');
-      if (status === 'error') dom.audioStatus.classList.add('error');
-    });
 
     audio.onEnded = () => {
       if (state.mode === 'playing' && !state.finishTriggered) {
@@ -177,7 +232,6 @@
       }
     };
 
-    // Start 60/120fps render loop
     let lastPerf = performance.now();
     function frame(nowPerf) {
       const dt = Math.min(0.05, Math.max(0.001, (nowPerf - lastPerf) / 1000));
@@ -192,10 +246,86 @@
     requestAnimationFrame(frame);
   }
 
-  function populateDifficultyMeta() {
-    const eCount = window.KenchanBeatmap.generateBeatmap('easy').notes.length;
-    const nCount = window.KenchanBeatmap.generateBeatmap('normal').notes.length;
-    const hCount = window.KenchanBeatmap.generateBeatmap('hard').notes.length;
+  // ===========================================================================
+  // SONG SELECTION & RANKING RENDERING
+  // ===========================================================================
+  function renderSongSelector() {
+    const songs = window.KenchanBeatmap.SONGS;
+    dom.songList.innerHTML = '';
+
+    songs.forEach((song) => {
+      const list = rankings[song.id] || [];
+      const top = list[0] || null;
+      const isSelected = song.id === state.songId;
+
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'song-card' + (isSelected ? ' active' : '');
+      btn.dataset.songId = song.id;
+      btn.dataset.theme = song.theme;
+      btn.setAttribute('role', 'radio');
+      btn.setAttribute('aria-checked', String(isSelected));
+
+      const topHtml = top
+        ? `<div class="song-card-top">
+             <span class="song-top-badge">1位 ${escapeHtml(top.rank)}</span>
+             <span class="song-top-score">${formatScore(top.score)}</span>
+           </div>`
+        : `<div class="song-card-top">
+             <span class="song-top-score">未プレイ</span>
+           </div>`;
+
+      btn.innerHTML = `
+        <span class="song-num">${escapeHtml(song.number)}</span>
+        <div class="song-card-body">
+          <div class="song-card-title">${escapeHtml(song.title)}</div>
+          <div class="song-card-meta">${escapeHtml(song.bpmLabel)} • ${escapeHtml(song.durationLabel)}</div>
+        </div>
+        ${topHtml}
+      `;
+      btn.addEventListener('click', () => selectSong(song.id));
+      dom.songList.appendChild(btn);
+    });
+  }
+
+  function selectSong(songId) {
+    state.songId = songId;
+    const song = getSelectedSong();
+
+    // Update active song card highlight
+    const cards = dom.songList.querySelectorAll('.song-card');
+    cards.forEach((card) => {
+      const active = card.dataset.songId === songId;
+      card.classList.toggle('active', active);
+      card.setAttribute('aria-checked', String(active));
+    });
+
+    // Update jacket art theme, caption, and BPM badge
+    jacket.setTheme(song.theme);
+    dom.jacketBpm.textContent = `${song.bpmLabel} • ${song.durationLabel}`;
+    dom.selectedSongTitle.textContent = song.title;
+    dom.selectedSongArtist.textContent = `${song.artist} • ${song.bpmLabel} • ${song.durationLabel}`;
+
+    // Update difficulty note counts for the selected song
+    populateDifficultyMeta(song.id);
+
+    // Update per-song ranking preview on Title screen
+    renderTitleRankingPreview();
+
+    // Preload selected song's audio cleanly
+    audio.preloadSong(song, (status, msg, loadedId) => {
+      if (loadedId !== state.songId) return;
+      dom.audioStatusText.textContent = msg;
+      dom.audioStatus.classList.remove('ready', 'error');
+      if (status === 'ready') dom.audioStatus.classList.add('ready');
+      if (status === 'error') dom.audioStatus.classList.add('error');
+    });
+  }
+
+  function populateDifficultyMeta(songId) {
+    const eCount = window.KenchanBeatmap.generateBeatmap(songId, 'easy').notes.length;
+    const nCount = window.KenchanBeatmap.generateBeatmap(songId, 'normal').notes.length;
+    const hCount = window.KenchanBeatmap.generateBeatmap(songId, 'hard').notes.length;
     dom.metaEasy.textContent = `${eCount} NOTES`;
     dom.metaNormal.textContent = `${nCount} NOTES`;
     dom.metaHard.textContent = `${hCount} NOTES`;
@@ -208,21 +338,129 @@
       btn.classList.toggle('active', isSel);
       btn.setAttribute('aria-checked', String(isSel));
     });
-    updateBestRecordDisplay();
   }
 
-  function updateBestRecordDisplay() {
-    const rec = records[state.difficulty];
-    if (rec && rec.score > 0) {
-      dom.bestScoreValue.textContent = formatScore(rec.score);
-      dom.bestRankBadge.textContent = rec.rank;
-      dom.bestRankBadge.classList.remove('hidden');
-    } else {
-      dom.bestScoreValue.textContent = '---';
-      dom.bestRankBadge.classList.add('hidden');
+  function buildRankingRowHtml(entry, rankIndex, highlightId, showDate) {
+    const pos = rankIndex + 1;
+    const rankCls = pos <= 3 ? ` rank-${pos}` : '';
+    const newCls = (highlightId && entry.id === highlightId) ? ' is-new' : '';
+    const gradeCls = entry.rank === 'S+' ? ' grade-sp' : entry.rank === 'A' ? ' grade-a' : (entry.rank === 'B' || entry.rank === 'C') ? ' grade-b' : '';
+    const specialHtml = entry.special ? `<span class="rank-special-tag">${escapeHtml(entry.special)}</span>` : '';
+    const dateHtml = (showDate && entry.date) ? `<span class="rank-date">${escapeHtml(entry.date)}</span>` : '';
+
+    return `
+      <div class="ranking-row${rankCls}${newCls}">
+        <span class="rank-pos">${pos}</span>
+        <span class="rank-score">${formatScore(entry.score)}</span>
+        <span class="rank-grade${gradeCls}">${escapeHtml(entry.rank)}</span>
+        <span class="rank-diff-tag ${escapeHtml(entry.difficulty)}">${escapeHtml(entry.difficulty)}</span>
+        <span class="rank-right-meta">
+          ${specialHtml}
+          <span>${Number(entry.acc).toFixed(1)}%</span>
+          ${dateHtml}
+        </span>
+      </div>
+    `;
+  }
+
+  function renderTitleRankingPreview() {
+    const song = getSelectedSong();
+    const list = rankings[song.id] || [];
+    dom.rankingPreviewLabel.textContent = `${song.title} ランキング`;
+
+    if (list.length === 0) {
+      dom.titleRankingList.innerHTML = `<div class="ranking-empty">まだ記録がありません — プレイして1位をめざそう！</div>`;
+      return;
     }
+
+    const top3 = list.slice(0, 3);
+    dom.titleRankingList.innerHTML = top3.map((e, i) => buildRankingRowHtml(e, i, null, false)).join('');
   }
 
+  function openRankingModal(initialSongId) {
+    state.rankingModalSongId = initialSongId || state.songId;
+    state.rankingModalFilter = 'all';
+    renderRankingModalTabs();
+    syncRankingFilterButtons();
+    renderRankingModalList();
+    dom.rankingOverlay.classList.remove('hidden');
+  }
+
+  function closeRankingModal() {
+    dom.rankingOverlay.classList.add('hidden');
+  }
+
+  function renderRankingModalTabs() {
+    const songs = window.KenchanBeatmap.SONGS;
+    dom.rankingSongTabs.innerHTML = '';
+    songs.forEach((song) => {
+      const tab = document.createElement('button');
+      tab.type = 'button';
+      tab.className = 'ranking-song-tab' + (song.id === state.rankingModalSongId ? ' active' : '');
+      tab.textContent = `${song.number} ${song.title}`;
+      tab.addEventListener('click', () => {
+        state.rankingModalSongId = song.id;
+        renderRankingModalTabs();
+        renderRankingModalList();
+      });
+      dom.rankingSongTabs.appendChild(tab);
+    });
+  }
+
+  function syncRankingFilterButtons() {
+    dom.rankingFilterBtns.forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.filter === state.rankingModalFilter);
+    });
+  }
+
+  function renderRankingModalList() {
+    const list = rankings[state.rankingModalSongId] || [];
+    const filtered = state.rankingModalFilter === 'all'
+      ? list
+      : list.filter((e) => e.difficulty === state.rankingModalFilter);
+
+    if (filtered.length === 0) {
+      dom.rankingModalList.innerHTML = `<div class="ranking-empty">この条件のスコア記録はまだありません。</div>`;
+      return;
+    }
+
+    dom.rankingModalList.innerHTML = filtered
+      .slice(0, MAX_RANKING_ENTRIES)
+      .map((entry, idx) => buildRankingRowHtml(entry, idx, null, true))
+      .join('');
+  }
+
+  function recordScoreToSongRanking(songId, entry) {
+    if (!rankings[songId]) rankings[songId] = [];
+    rankings[songId].push(entry);
+    sortRankingList(rankings[songId]);
+    if (rankings[songId].length > MAX_RANKING_ENTRIES) {
+      rankings[songId].length = MAX_RANKING_ENTRIES;
+    }
+    saveJson(STORAGE_RANKINGS_KEY, rankings);
+    const pos = rankings[songId].findIndex((e) => e.id === entry.id);
+    return pos >= 0 ? pos + 1 : -1;
+  }
+
+  function formatShortDate(d) {
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    const hh = String(d.getHours()).padStart(2, '0');
+    const mi = String(d.getMinutes()).padStart(2, '0');
+    return `${mm}/${dd} ${hh}:${mi}`;
+  }
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  // ===========================================================================
+  // SETTINGS
+  // ===========================================================================
   function applySettingsToEngine() {
     audio.setSfxVolume(settings.sfxVolume / 100);
     stage.richEffects = Boolean(settings.richEffects);
@@ -246,7 +484,6 @@
     window.addEventListener('resize', () => stage.resize());
     window.addEventListener('orientationchange', () => setTimeout(() => stage.resize(), 120));
 
-    // Difficulty buttons
     dom.diffBtns.forEach((btn) => {
       btn.addEventListener('click', () => selectDifficulty(btn.dataset.diff));
     });
@@ -255,6 +492,19 @@
     dom.startBtn.addEventListener('click', () => startGame(false));
     dom.autoPlayBtn.addEventListener('click', () => startGame(true));
     dom.titleSettingsBtn.addEventListener('click', () => openSettings('title'));
+    dom.titleRankingBtn.addEventListener('click', () => openRankingModal(state.songId));
+    dom.openFullRankingBtn.addEventListener('click', () => openRankingModal(state.songId));
+
+    // Ranking modal actions
+    dom.closeRankingBtn.addEventListener('click', () => closeRankingModal());
+    dom.closeRankingFooterBtn.addEventListener('click', () => closeRankingModal());
+    dom.rankingFilterBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.rankingModalFilter = btn.dataset.filter;
+        syncRankingFilterButtons();
+        renderRankingModalList();
+      });
+    });
 
     // Pause / Resume / Quit
     dom.pauseBtn.addEventListener('click', () => pauseGame());
@@ -298,15 +548,15 @@
     // Results actions
     dom.retryBtn.addEventListener('click', () => startGame(state.autoPlay));
     dom.resTitleBtn.addEventListener('click', () => returnToTitle());
+    dom.resAllRankingBtn.addEventListener('click', () => openRankingModal(state.songId));
 
-    // Multi-touch Pointer Events directly on the stage canvas
+    // Multi-touch Pointer Events directly on canvas
     const canvas = dom.stageCanvas;
     canvas.addEventListener('pointerdown', onCanvasPointerDown, { passive: false });
     canvas.addEventListener('pointermove', onCanvasPointerMove, { passive: false });
     canvas.addEventListener('pointerup', onCanvasPointerUp, { passive: false });
     canvas.addEventListener('pointercancel', onCanvasPointerUp, { passive: false });
 
-    // Prevent iOS Safari default touch bounce / double-tap zoom while playing
     canvas.addEventListener('touchstart', (e) => {
       if (state.mode === 'playing') e.preventDefault();
     }, { passive: false });
@@ -314,11 +564,9 @@
       if (state.mode === 'playing') e.preventDefault();
     }, { passive: false });
 
-    // Desktop keyboard support
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
 
-    // Auto-pause if iPad/phone goes to background
     document.addEventListener('visibilitychange', () => {
       if (document.hidden && state.mode === 'playing') {
         pauseGame();
@@ -329,7 +577,6 @@
   function onCanvasPointerDown(e) {
     if (state.mode !== 'playing' || state.autoPlay) return;
     e.preventDefault();
-    // Generous lower 68% tap region so thumbs/fingers never miss vertically
     if (e.clientY < stage.height * 0.25) return;
     const lane = stage.getLaneFromClientX(e.clientX);
     if (lane < 0) return;
@@ -361,6 +608,10 @@
 
   function onKeyDown(e) {
     if (e.code === 'Escape') {
+      if (!dom.rankingOverlay.classList.contains('hidden')) {
+        closeRankingModal();
+        return;
+      }
       if (state.mode === 'playing') pauseGame();
       else if (state.mode === 'paused' && dom.settingsOverlay.classList.contains('hidden')) resumeWithCountdown();
       return;
@@ -409,7 +660,7 @@
   }
 
   // ===========================================================================
-  // GAME FLOW (START / PAUSE / RESUME / RESULTS)
+  // GAME FLOW
   // ===========================================================================
   async function startGame(autoPlay) {
     if (state.countdownTimer) {
@@ -418,9 +669,10 @@
     }
     dom.countdownOverlay.classList.add('hidden');
 
+    const song = getSelectedSong();
     state.autoPlay = Boolean(autoPlay);
     state.finishTriggered = false;
-    state.chart = window.KenchanBeatmap.generateBeatmap(state.difficulty);
+    state.chart = window.KenchanBeatmap.generateBeatmap(song.id, state.difficulty);
     state.notes = state.chart.notes.map((n) => Object.assign({}, n, {
       judged: false,
       holding: false,
@@ -441,10 +693,10 @@
     clearInputs();
     stage.clearGameplayFx();
 
-    // Update UI overlays
     dom.titleScreen.classList.add('hidden');
     dom.pauseOverlay.classList.add('hidden');
     dom.settingsOverlay.classList.add('hidden');
+    dom.rankingOverlay.classList.add('hidden');
     dom.resultOverlay.classList.add('hidden');
     dom.hud.classList.remove('hidden');
     dom.progressBarWrap.classList.remove('hidden');
@@ -453,6 +705,7 @@
     dom.hudFeverBadge.classList.add('hidden');
     dom.hudAutoBadge.classList.toggle('hidden', !state.autoPlay);
 
+    dom.hudTrackTitle.textContent = song.title;
     dom.hudDiffBadge.textContent = state.difficulty.toUpperCase();
     dom.hudDiffBadge.className = 'badge badge-diff ' + state.difficulty;
     dom.hudScore.textContent = '0000000';
@@ -463,11 +716,7 @@
     jacket.running = false;
     state.mode = 'playing';
 
-    // Ensure audio is unlocked & loaded inside user click gesture
-    if (!audio.isReady) {
-      await audio.preload();
-    }
-    await audio.start(LEAD_IN_SEC);
+    await audio.start(song, LEAD_IN_SEC);
   }
 
   function pauseGame() {
@@ -538,17 +787,21 @@
     dom.comboDisplay.classList.add('hidden');
     dom.pauseOverlay.classList.add('hidden');
     dom.settingsOverlay.classList.add('hidden');
+    dom.rankingOverlay.classList.add('hidden');
     dom.resultOverlay.classList.add('hidden');
     dom.countdownOverlay.classList.add('hidden');
     dom.sectionBanner.classList.remove('show');
     dom.titleScreen.classList.remove('hidden');
-    updateBestRecordDisplay();
+
+    renderSongSelector();
+    renderTitleRankingPreview();
   }
 
   function finishStage() {
     if (state.finishTriggered) return;
     state.finishTriggered = true;
     state.mode = 'result';
+    audio.stop();
     clearInputs();
 
     dom.hud.classList.add('hidden');
@@ -556,28 +809,31 @@
     dom.comboDisplay.classList.add('hidden');
     dom.sectionBanner.classList.remove('show');
 
+    const song = getSelectedSong();
     const acc = getAccuracy();
     const rank = computeRank(acc);
     const totalNotes = state.notes.length;
     const isAllPerfect = state.counts.PERFECT === totalNotes && state.counts.MISS === 0;
     const isFullCombo = state.counts.MISS === 0 && totalNotes > 0;
+    const specialTag = isAllPerfect ? 'AP' : isFullCombo ? 'FC' : null;
 
-    // Save high score (only for player runs, not AUTO watch mode)
-    let isNewBest = false;
+    let newEntryId = null;
+    let placedRank = -1;
     if (!state.autoPlay) {
-      const prev = records[state.difficulty];
-      if (!prev || state.score > prev.score) {
-        records[state.difficulty] = {
-          score: state.score,
-          rank,
-          acc: Number(acc.toFixed(1)),
-          maxCombo: state.maxCombo
-        };
-        saveJson(STORAGE_RECORDS_KEY, records);
-        isNewBest = true;
-      }
+      newEntryId = 'run_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
+      placedRank = recordScoreToSongRanking(song.id, {
+        id: newEntryId,
+        score: state.score,
+        rank,
+        difficulty: state.difficulty,
+        acc: Number(acc.toFixed(1)),
+        maxCombo: state.maxCombo,
+        special: specialTag,
+        date: formatShortDate(new Date())
+      });
     }
 
+    dom.resTrackTitle.textContent = song.title;
     dom.resDiffBadge.textContent = state.difficulty.toUpperCase() + (state.autoPlay ? ' (AUTO)' : '');
     dom.resDiffBadge.className = 'badge badge-diff ' + state.difficulty;
 
@@ -591,7 +847,18 @@
       dom.resSpecialBadge.classList.add('hidden');
     }
 
-    dom.resNewBestBadge.classList.toggle('hidden', !isNewBest);
+    if (state.autoPlay) {
+      dom.resRankInBadge.textContent = 'AUTO観賞（記録対象外）';
+      dom.resRankInBadge.classList.remove('hidden');
+    } else if (placedRank === 1) {
+      dom.resRankInBadge.textContent = 'ランキング 1位！NEW RECORD!';
+      dom.resRankInBadge.classList.remove('hidden');
+    } else if (placedRank > 1) {
+      dom.resRankInBadge.textContent = `ランキング ${placedRank}位 ランクイン！`;
+      dom.resRankInBadge.classList.remove('hidden');
+    } else {
+      dom.resRankInBadge.classList.add('hidden');
+    }
 
     dom.resRank.textContent = rank;
     dom.resRankRing.className = 'rank-ring ' + (
@@ -606,6 +873,17 @@
     dom.resGreat.textContent = String(state.counts.GREAT);
     dom.resGood.textContent = String(state.counts.GOOD);
     dom.resMiss.textContent = String(state.counts.MISS);
+
+    // Render Top 5 Per-Song Ranking right inside Results
+    const songList = rankings[song.id] || [];
+    if (songList.length === 0) {
+      dom.resultRankingList.innerHTML = `<div class="ranking-empty">まだ記録がありません（手動プレイでランキングに登録されます）</div>`;
+    } else {
+      dom.resultRankingList.innerHTML = songList
+        .slice(0, 5)
+        .map((e, i) => buildRankingRowHtml(e, i, newEntryId, false))
+        .join('');
+    }
 
     dom.resultOverlay.classList.remove('hidden');
     animateResultScore(state.score);
@@ -627,7 +905,6 @@
   // JUDGMENT, SCORING & HOLD MECHANICS
   // ===========================================================================
   function getEffectiveSongTime() {
-    // Positive offsetMs shifts note hit target slightly later for Bluetooth earbuds
     return audio.getSongTime() - (settings.offsetMs / 1000);
   }
 
@@ -640,7 +917,7 @@
       const n = state.notes[i];
       if (n.judged || n.lane !== lane) continue;
       const diff = n.time - nowT;
-      if (diff > WIN_MISS) break; // sorted chronologically
+      if (diff > WIN_MISS) break;
       const absDiff = Math.abs(diff);
       if (absDiff <= WIN_MISS && absDiff < bestAbs) {
         bestAbs = absDiff;
@@ -702,11 +979,9 @@
       const n = state.notes[i];
       if (!n.holding || n.lane !== lane) continue;
       const endT = n.time + n.duration;
-      // Forgiving 160ms early-release tolerance near tail
       if (nowT >= endT - 0.16) {
         completeHold(n);
       } else {
-        // Released early: end hold ribbon gently without harsh extra MISS
         n.holding = false;
       }
     }
@@ -778,30 +1053,27 @@
       return;
     }
 
+    const song = getSelectedSong();
     state.songTime = getEffectiveSongTime();
     const songT = state.songTime;
     audio.updateEnergy(songT);
 
-    // Update section banner on major musical transitions
-    if (songT >= 0.25) {
-      const sec = window.KenchanBeatmap.getSectionAtTime(songT);
+    if (songT >= song.offset * 0.75) {
+      const sec = window.KenchanBeatmap.getSectionAtTime(song.id, songT);
       if (sec && sec.id !== state.lastSectionId) {
         state.lastSectionId = sec.id;
         showSectionBanner(sec.label);
       }
     }
 
-    // Update notes (AUTO play hits, hold ticks, and missed notes)
     const autoLaneActive = [false, false, false, false];
     for (let i = 0; i < state.notes.length; i++) {
       const n = state.notes[i];
 
-      // AUTO PLAY (観賞モード): hit every note with crisp exact timing!
       if (state.autoPlay && !n.judged && songT >= n.time) {
         applyJudgment(n, 'PERFECT', true);
       }
 
-      // Active Hold Ribbon progress & shimmering sparkles
       if (n.holding) {
         if (state.autoPlay) autoLaneActive[n.lane] = true;
         const endT = n.time + n.duration;
@@ -815,7 +1087,6 @@
         }
       }
 
-      // Detect missed unhit notes
       if (!n.judged && !state.autoPlay && songT - n.time > WIN_MISS) {
         applyJudgment(n, 'MISS', false);
       }
@@ -827,35 +1098,35 @@
       }
     }
 
-    // Smoothly interpolate displayed HUD score
     if (state.displayScore < state.score) {
       const step = Math.max(12, Math.ceil((state.score - state.displayScore) * Math.min(1, dt * 16)));
       state.displayScore = Math.min(state.score, state.displayScore + step);
       dom.hudScore.textContent = formatScore(state.displayScore);
     }
 
-    // Update Accuracy, Time & Progress bar
-    const dur = audio.getDuration();
+    const dur = Math.min(audio.getDuration(), song.endAt || audio.getDuration());
     const pct = Math.max(0, Math.min(100, (Math.max(0, songT) / dur) * 100));
     dom.progressBarFill.style.width = `${pct.toFixed(2)}%`;
     dom.hudAcc.textContent = `${getAccuracy().toFixed(1)}%`;
     dom.hudTime.textContent = formatTime(songT);
 
-    // Graceful stage clear check (2 seconds after final note or at track end)
-    if (songT >= dur - 0.15 && !state.finishTriggered) {
+    if (songT >= dur - 0.12 && !state.finishTriggered) {
       finishStage();
     }
   }
 
   function render(dt, nowSec) {
+    const song = getSelectedSong();
     const sec = state.songTime >= 0
-      ? window.KenchanBeatmap.getSectionAtTime(state.songTime)
+      ? window.KenchanBeatmap.getSectionAtTime(song.id, state.songTime)
       : { mood: 'calm' };
 
     stage.render(dt, {
       mode: state.mode,
       nowSec,
       songTime: state.songTime,
+      beatDur: song.beatDur,
+      offset: song.offset,
       notes: state.notes,
       noteSpeed: settings.noteSpeed,
       energy: audio.energy,
