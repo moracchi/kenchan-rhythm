@@ -52,6 +52,7 @@
     jacketBpm: document.getElementById('jacketBpm'),
     selectedSongTitle: document.getElementById('selectedSongTitle'),
     selectedSongArtist: document.getElementById('selectedSongArtist'),
+    selectedSongCredit: document.getElementById('selectedSongCredit'),
     diffBtns: Array.from(document.querySelectorAll('.diff-btn')),
     metaEasy: document.getElementById('metaEasy'),
     metaNormal: document.getElementById('metaNormal'),
@@ -275,11 +276,15 @@
              <span class="song-top-score">未プレイ</span>
            </div>`;
 
+      const badgeHtml = (song.licenseBadge === 'Public Domain' || song.licenseBadge === 'CC BY 4.0')
+        ? `<span class="song-free-tag">${escapeHtml(song.licenseBadge)}</span>`
+        : '';
+
       btn.innerHTML = `
         <span class="song-num">${escapeHtml(song.number)}</span>
         <div class="song-card-body">
           <div class="song-card-title">${escapeHtml(song.title)}</div>
-          <div class="song-card-meta">${escapeHtml(song.bpmLabel)} • ${escapeHtml(song.durationLabel)}</div>
+          <div class="song-card-meta">${escapeHtml(song.bpmLabel)} • ${escapeHtml(song.durationLabel)} ${badgeHtml}</div>
         </div>
         ${topHtml}
       `;
@@ -300,11 +305,14 @@
       card.setAttribute('aria-checked', String(active));
     });
 
-    // Update jacket art theme, caption, and BPM badge
+    // Update jacket art theme, caption, credit, and BPM badge
     jacket.setTheme(song.theme);
     dom.jacketBpm.textContent = `${song.bpmLabel} • ${song.durationLabel}`;
     dom.selectedSongTitle.textContent = song.title;
     dom.selectedSongArtist.textContent = `${song.artist} • ${song.bpmLabel} • ${song.durationLabel}`;
+    if (dom.selectedSongCredit) {
+      dom.selectedSongCredit.textContent = song.credit || '';
+    }
 
     // Update difficulty note counts for the selected song
     populateDifficultyMeta(song.id);
@@ -1127,6 +1135,7 @@
       songTime: state.songTime,
       beatDur: song.beatDur,
       offset: song.offset,
+      beatTimes: song.beatTimes || null,
       notes: state.notes,
       noteSpeed: settings.noteSpeed,
       energy: audio.energy,

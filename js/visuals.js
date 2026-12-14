@@ -95,14 +95,30 @@
       const h = this.canvas.height;
       const cx = w / 2;
       const cy = h / 2;
-      const isGold = this.theme === 'gold';
+      const theme = this.theme;
+      const isGold = theme === 'gold';
+      const isSapphire = theme === 'sapphire';
+      const isRuby = theme === 'ruby';
+      const isNeon = theme === 'neon';
 
-      // Deep velvet black base (indigo-violet for Prism, obsidian-amber for Chess Gold)
+      // Theme-specific deep obsidian sky backdrop
       const bg = ctx.createRadialGradient(cx, cy, 10, cx, cy, w * 0.72);
       if (isGold) {
         bg.addColorStop(0, '#22170d');
         bg.addColorStop(0.52, '#0d0914');
         bg.addColorStop(1, '#020207');
+      } else if (isSapphire) {
+        bg.addColorStop(0, '#0a1c3b');
+        bg.addColorStop(0.52, '#060c1f');
+        bg.addColorStop(1, '#020309');
+      } else if (isRuby) {
+        bg.addColorStop(0, '#2a0918');
+        bg.addColorStop(0.52, '#120512');
+        bg.addColorStop(1, '#030207');
+      } else if (isNeon) {
+        bg.addColorStop(0, '#230833');
+        bg.addColorStop(0.52, '#0d041d');
+        bg.addColorStop(1, '#020108');
       } else {
         bg.addColorStop(0, '#14112e');
         bg.addColorStop(0.52, '#070614');
@@ -115,17 +131,22 @@
       ctx.globalCompositeOperation = 'lighter';
 
       // Drifting color aurora halos
+      const haloOrder = isGold ? [2, 0, 2, 3]
+        : isSapphire ? [0, 3, 0, 0]
+        : isRuby ? [1, 2, 1, 2]
+        : isNeon ? [1, 0, 3, 1]
+        : [0, 1, 2, 3];
       for (let i = 0; i < 4; i++) {
         const a = tSec * (0.42 + i * 0.08) + (i * Math.PI) / 2;
         const hx = cx + Math.cos(a) * 58;
         const hy = cy + Math.sin(a * 0.85) * 52;
         const sz = 180 + Math.sin(tSec * 1.4 + i) * 24;
-        const sprIdx = isGold ? (i % 2 === 0 ? 2 : (i === 1 ? 0 : 3)) : i;
-        ctx.globalAlpha = isGold && sprIdx === 2 ? 0.5 : 0.42;
+        const sprIdx = haloOrder[i];
+        ctx.globalAlpha = (isGold && sprIdx === 2) || isNeon ? 0.5 : 0.42;
         ctx.drawImage(this.glowSprites[sprIdx], hx - sz / 2, hy - sz / 2, sz, sz);
       }
 
-      // Subtle diamond checker lattice glint on Chess Gold theme
+      // Theme-signature geometric background motifs
       if (isGold) {
         ctx.save();
         ctx.translate(cx, cy);
@@ -141,11 +162,76 @@
           ctx.stroke();
         }
         ctx.restore();
+      } else if (isSapphire) {
+        // Crystalline piano-octave radiating arcs
+        ctx.save();
+        ctx.translate(cx, cy);
+        for (let k = 0; k < 12; k++) {
+          const ang = (k / 12) * Math.PI * 2 + tSec * 0.12;
+          ctx.strokeStyle = k % 2 === 0 ? 'rgba(56, 189, 248, 0.16)' : 'rgba(226, 232, 240, 0.1)';
+          ctx.lineWidth = k % 2 === 0 ? 1.4 : 0.9;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(ang) * 44, Math.sin(ang) * 44);
+          ctx.lineTo(Math.cos(ang) * 145, Math.sin(ang) * 145);
+          ctx.stroke();
+        }
+        ctx.restore();
+      } else if (isRuby) {
+        // Festive orchestral firework sunburst beams
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(tSec * 0.22);
+        for (let k = 0; k < 16; k++) {
+          const ang = (k / 16) * Math.PI * 2;
+          const pulse = 96 + Math.sin(tSec * 3.6 + k) * 26;
+          ctx.strokeStyle = k % 2 === 0 ? 'rgba(255, 46, 147, 0.18)' : 'rgba(255, 212, 71, 0.18)';
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.moveTo(Math.cos(ang) * 32, Math.sin(ang) * 32);
+          ctx.lineTo(Math.cos(ang) * pulse, Math.sin(ang) * pulse);
+          ctx.stroke();
+        }
+        ctx.restore();
+      } else if (isNeon) {
+        // 80s Retrowave perspective laser horizon grid!
+        ctx.save();
+        const horizonY = cy + 28;
+        ctx.strokeStyle = 'rgba(0, 245, 255, 0.24)';
+        ctx.lineWidth = 1.1;
+        // Horizon beam
+        ctx.beginPath();
+        ctx.moveTo(0, horizonY);
+        ctx.lineTo(w, horizonY);
+        ctx.stroke();
+        // Perspective vertical lines
+        for (let g = -6; g <= 6; g++) {
+          ctx.beginPath();
+          ctx.moveTo(cx + g * 18, horizonY);
+          ctx.lineTo(cx + g * 88, h + 10);
+          ctx.stroke();
+        }
+        // Scrolling horizontal grid bars
+        const scroll = (tSec * 0.65) % 1;
+        ctx.strokeStyle = 'rgba(255, 46, 147, 0.28)';
+        for (let row = 0; row < 6; row++) {
+          const frac = (row + scroll) / 6;
+          const gy = horizonY + Math.pow(frac, 1.85) * (h - horizonY + 12);
+          ctx.beginPath();
+          ctx.moveTo(0, gy);
+          ctx.lineTo(w, gy);
+          ctx.stroke();
+        }
+        ctx.restore();
       }
 
       // Sweeping silky light ribbons
+      const ribbonOrder = isGold ? [2, 0, 1]
+        : isSapphire ? [0, 3, 0]
+        : isRuby ? [1, 2, 1]
+        : isNeon ? [1, 0, 3]
+        : [0, 1, 2];
       for (let r = 0; r < 3; r++) {
-        const c = isGold ? LANE_COLORS[[2, 0, 1][r]] : LANE_COLORS[r];
+        const c = LANE_COLORS[ribbonOrder[r]];
         ctx.save();
         ctx.beginPath();
         for (let x = -10; x <= w + 10; x += 8) {
@@ -173,14 +259,20 @@
         ctx.arc(0, 0, 108 - k * 14, 0, Math.PI * 2);
         ctx.strokeStyle = isGold
           ? (k === 0 ? 'rgba(255,212,71,0.4)' : 'rgba(0,245,255,0.3)')
-          : (k === 0 ? 'rgba(0,245,255,0.34)' : 'rgba(255,46,147,0.3)');
+          : isSapphire
+            ? (k === 0 ? 'rgba(56,189,248,0.44)' : 'rgba(196,181,253,0.32)')
+            : isRuby
+              ? (k === 0 ? 'rgba(255,46,147,0.44)' : 'rgba(255,212,71,0.36)')
+              : isNeon
+                ? (k === 0 ? 'rgba(0,245,255,0.46)' : 'rgba(255,46,147,0.42)')
+                : (k === 0 ? 'rgba(0,245,255,0.34)' : 'rgba(255,46,147,0.3)');
         ctx.lineWidth = 1.6;
         ctx.stroke();
         ctx.restore();
       }
       ctx.restore();
 
-      // Rotating central crystal prism (Diamond for Prism, Hex-Crown Jewel for Chess Gold)
+      // Rotating central crystal prism (unique jewel geometry per track!)
       ctx.save();
       ctx.translate(cx, cy);
       const bob = Math.sin(tSec * 1.9) * 5;
@@ -197,6 +289,18 @@
         pGrad.addColorStop(0, 'rgba(255, 212, 71, 0.36)');
         pGrad.addColorStop(0.5, 'rgba(0, 245, 255, 0.2)');
         pGrad.addColorStop(1, 'rgba(168, 85, 247, 0.34)');
+      } else if (isSapphire) {
+        pGrad.addColorStop(0, 'rgba(56, 189, 248, 0.4)');
+        pGrad.addColorStop(0.5, 'rgba(255, 255, 255, 0.22)');
+        pGrad.addColorStop(1, 'rgba(129, 140, 248, 0.38)');
+      } else if (isRuby) {
+        pGrad.addColorStop(0, 'rgba(255, 46, 147, 0.42)');
+        pGrad.addColorStop(0.5, 'rgba(255, 212, 71, 0.26)');
+        pGrad.addColorStop(1, 'rgba(255, 92, 51, 0.38)');
+      } else if (isNeon) {
+        pGrad.addColorStop(0, 'rgba(0, 245, 255, 0.42)');
+        pGrad.addColorStop(0.5, 'rgba(255, 46, 147, 0.28)');
+        pGrad.addColorStop(1, 'rgba(168, 85, 247, 0.42)');
       } else {
         pGrad.addColorStop(0, 'rgba(0, 245, 255, 0.34)');
         pGrad.addColorStop(0.5, 'rgba(168, 85, 247, 0.22)');
@@ -212,6 +316,31 @@
         ctx.lineTo(0, ry);
         ctx.lineTo(-rx, ry * 0.38);
         ctx.lineTo(-rx, -ry * 0.38);
+      } else if (isSapphire) {
+        // Classical royal sapphire octahedron star
+        ctx.moveTo(0, -ry);
+        ctx.lineTo(rx * 0.48, -ry * 0.48);
+        ctx.lineTo(rx, 0);
+        ctx.lineTo(rx * 0.48, ry * 0.48);
+        ctx.lineTo(0, ry);
+        ctx.lineTo(-rx * 0.48, ry * 0.48);
+        ctx.lineTo(-rx, 0);
+        ctx.lineTo(-rx * 0.48, -ry * 0.48);
+      } else if (isRuby) {
+        // Radiant 8-point carnival ruby starburst jewel
+        for (let p = 0; p < 8; p++) {
+          const ang = (p / 8) * Math.PI * 2 - Math.PI / 2;
+          const rad = p % 2 === 0 ? 78 : 34;
+          const px = Math.cos(ang) * rad;
+          const py = Math.sin(ang) * rad;
+          if (p === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+      } else if (isNeon) {
+        // Outrun synthwave neon prism triangle
+        ctx.moveTo(0, -76);
+        ctx.lineTo(74, 58);
+        ctx.lineTo(-74, 58);
       } else {
         ctx.moveTo(0, -ry);
         ctx.lineTo(rx, 0);
@@ -228,6 +357,21 @@
         sGrad.addColorStop(0.35, '#FFFFFF');
         sGrad.addColorStop(0.7, '#00F5FF');
         sGrad.addColorStop(1, '#A855F7');
+      } else if (isSapphire) {
+        sGrad.addColorStop(0, '#38BDF8');
+        sGrad.addColorStop(0.38, '#FFFFFF');
+        sGrad.addColorStop(0.72, '#818CF8');
+        sGrad.addColorStop(1, '#00F5FF');
+      } else if (isRuby) {
+        sGrad.addColorStop(0, '#FF2E93');
+        sGrad.addColorStop(0.4, '#FFFFFF');
+        sGrad.addColorStop(0.7, '#FFD447');
+        sGrad.addColorStop(1, '#FF5C33');
+      } else if (isNeon) {
+        sGrad.addColorStop(0, '#00F5FF');
+        sGrad.addColorStop(0.42, '#FFFFFF');
+        sGrad.addColorStop(0.72, '#FF2E93');
+        sGrad.addColorStop(1, '#A855F7');
       } else {
         sGrad.addColorStop(0, '#00F5FF');
         sGrad.addColorStop(0.35, '#FFFFFF');
@@ -242,15 +386,22 @@
       ctx.strokeStyle = 'rgba(255,255,255,0.42)';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
-      ctx.moveTo(0, -ry);
-      ctx.lineTo(facetOffset, 0);
-      ctx.lineTo(0, ry);
-      ctx.moveTo(-rx, 0);
-      ctx.lineTo(rx, 0);
+      if (isNeon) {
+        ctx.moveTo(0, -76);
+        ctx.lineTo(facetOffset * 0.7, 58);
+        ctx.moveTo(-42, 8);
+        ctx.lineTo(42, 8);
+      } else {
+        ctx.moveTo(0, -ry);
+        ctx.lineTo(facetOffset, 0);
+        ctx.lineTo(0, ry);
+        ctx.moveTo(-rx, 0);
+        ctx.lineTo(rx, 0);
+      }
       ctx.stroke();
 
       const corePulse = 24 + Math.sin(tSec * 3.8) * 5;
-      drawStarFlare(ctx, facetOffset * 0.45, 0, corePulse * 1.8, 0.92, tSec * 0.5, '#FFFFFF');
+      drawStarFlare(ctx, facetOffset * 0.45, isNeon ? 6 : 0, corePulse * 1.8, 0.92, tSec * 0.5, '#FFFFFF');
       ctx.restore();
 
       // Orbiting 4-color light orbs
@@ -809,23 +960,47 @@
       const offset = state.offset !== undefined ? state.offset : (global.KenchanBeatmap ? global.KenchanBeatmap.OFFSET : 0.316);
       const travelTime = this._getTravelTime(state.noteSpeed);
       const songTime = state.songTime;
-      const firstBeat = Math.max(0, Math.floor((songTime - 0.1 - offset) / beatDur));
-      const lastBeat = Math.ceil((songTime + travelTime + 0.1 - offset) / beatDur);
+      const beatTimes = state.beatTimes;
 
-      for (let b = firstBeat; b <= lastBeat; b++) {
-        const bt = offset + b * beatDur;
-        const y = this._timeToY(bt, songTime, travelTime);
-        if (y < 0 || y > hitY + 12) continue;
-        const isMeasure = (b % 4) === 0;
-        const fadeTop = Math.min(1, y / (hitY * 0.25));
-        ctx.strokeStyle = isMeasure
-          ? `rgba(255, 255, 255, ${0.13 * fadeTop})`
-          : `rgba(255, 255, 255, ${0.045 * fadeTop})`;
-        ctx.lineWidth = isMeasure ? 1.2 : 0.8;
-        ctx.beginPath();
-        ctx.moveTo(left + 4, y);
-        ctx.lineTo(left + width - 4, y);
-        ctx.stroke();
+      if (beatTimes && beatTimes.length >= 2) {
+        const minT = songTime - 0.1;
+        const maxT = songTime + travelTime + 0.1;
+        for (let b = 0; b < beatTimes.length; b++) {
+          const bt = beatTimes[b];
+          if (bt < minT) continue;
+          if (bt > maxT) break;
+          const y = this._timeToY(bt, songTime, travelTime);
+          if (y < 0 || y > hitY + 12) continue;
+          const isMeasure = (b % 4) === 0;
+          const fadeTop = Math.min(1, y / (hitY * 0.25));
+          ctx.strokeStyle = isMeasure
+            ? `rgba(255, 255, 255, ${0.13 * fadeTop})`
+            : `rgba(255, 255, 255, ${0.045 * fadeTop})`;
+          ctx.lineWidth = isMeasure ? 1.2 : 0.8;
+          ctx.beginPath();
+          ctx.moveTo(left + 4, y);
+          ctx.lineTo(left + width - 4, y);
+          ctx.stroke();
+        }
+      } else {
+        const firstBeat = Math.max(0, Math.floor((songTime - 0.1 - offset) / beatDur));
+        const lastBeat = Math.ceil((songTime + travelTime + 0.1 - offset) / beatDur);
+
+        for (let b = firstBeat; b <= lastBeat; b++) {
+          const bt = offset + b * beatDur;
+          const y = this._timeToY(bt, songTime, travelTime);
+          if (y < 0 || y > hitY + 12) continue;
+          const isMeasure = (b % 4) === 0;
+          const fadeTop = Math.min(1, y / (hitY * 0.25));
+          ctx.strokeStyle = isMeasure
+            ? `rgba(255, 255, 255, ${0.13 * fadeTop})`
+            : `rgba(255, 255, 255, ${0.045 * fadeTop})`;
+          ctx.lineWidth = isMeasure ? 1.2 : 0.8;
+          ctx.beginPath();
+          ctx.moveTo(left + 4, y);
+          ctx.lineTo(left + width - 4, y);
+          ctx.stroke();
+        }
       }
 
       // Delicate vertical hairline lane dividers & glowing outer frame
@@ -1108,7 +1283,21 @@
       const { hitY, noteRadius, laneW } = this.layout;
       const beatDur = state.beatDur || (global.KenchanBeatmap ? global.KenchanBeatmap.BEAT_DUR : 0.5263158);
       const offset = state.offset !== undefined ? state.offset : (global.KenchanBeatmap ? global.KenchanBeatmap.OFFSET : 0.316);
-      const beatFrac = (((state.songTime - offset) / beatDur) % 1 + 1) % 1;
+      let beatFrac = 0;
+      if (state.beatTimes && state.beatTimes.length >= 2 && state.songTime >= state.beatTimes[0]) {
+        const bt = state.beatTimes;
+        let lo = 0, hi = bt.length - 1;
+        while (lo < hi) {
+          const mid = (lo + hi + 1) >> 1;
+          if (bt[mid] <= state.songTime) lo = mid;
+          else hi = mid - 1;
+        }
+        const cur = bt[lo];
+        const next = lo + 1 < bt.length ? bt[lo + 1] : cur + (bt[bt.length - 1] - bt[bt.length - 2]);
+        beatFrac = Math.max(0, Math.min(1, (state.songTime - cur) / Math.max(0.05, next - cur)));
+      } else {
+        beatFrac = (((state.songTime - offset) / beatDur) % 1 + 1) % 1;
+      }
       const beatPulse = Math.pow(1 - beatFrac, 3.2);
 
       ctx.save();

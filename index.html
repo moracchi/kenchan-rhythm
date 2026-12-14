@@ -100,7 +100,7 @@
 
         <!-- STEP 1: SONG SELECTOR -->
         <section class="song-selector-section" aria-label="曲を選ぶ">
-          <div class="section-mini-label">SELECT TRACK — 曲を選ぶ</div>
+          <div class="section-mini-label">SELECT TRACK — 曲を選ぶ（全5曲）</div>
           <div id="songList" class="song-list" role="radiogroup" aria-label="楽曲選択"></div>
         </section>
 
@@ -116,6 +116,7 @@
             <div class="selected-song-caption">
               <div id="selectedSongTitle" class="selected-song-title">けんちゃんミュージック</div>
               <div id="selectedSongArtist" class="selected-song-artist">オリジナルポップ</div>
+              <div id="selectedSongCredit" class="selected-song-credit"></div>
             </div>
           </div>
 
@@ -291,6 +292,15 @@
               </div>
             </div>
           </div>
+        </div>
+
+        <div class="credits-box" aria-label="楽曲クレジット">
+          <div class="credits-title">MUSIC CREDITS（収録曲ライセンス）</div>
+          <ul class="credits-list">
+            <li>トルコ行進曲 — W.A. Mozart (Public Domain / Wikimedia Commons)</li>
+            <li>天国と地獄（カンカン） — J. Offenbach (Public Domain / Musopen)</li>
+            <li>"Neon Laser Horizon" — Kevin MacLeod (incompetech.com) / Licensed under Creative Commons: By Attribution 4.0 (CC BY 4.0)</li>
+          </ul>
         </div>
 
         <button id="saveSettingsBtn" class="btn-primary full-width" type="button">
