@@ -1559,6 +1559,19 @@ input[type="range"]::-webkit-slider-thumb {
 .judge-good .judge-k { color: #ffe58f; }
 .judge-miss .judge-k { color: #94a3b8; }
 
+.result-timing-pill {
+  margin: -4px 0 12px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: rgba(0, 245, 255, 0.07);
+  border: 1px solid rgba(0, 245, 255, 0.2);
+  font-family: var(--font-num);
+  font-size: 11px;
+  font-weight: 600;
+  color: rgba(226, 232, 240, 0.88);
+  text-align: center;
+}
+
 .result-actions {
   display: grid;
   grid-template-columns: 1.35fr 1fr;

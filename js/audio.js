@@ -193,6 +193,7 @@
     }
 
     async start(song, leadInSec = 1.85) {
+      this.pausedSongTime = -leadInSec;
       if (song) {
         this.currentSong = song;
         if (!this.buffers.has(song.id) && !this.useFallback) {
@@ -201,7 +202,7 @@
         this.buffer = this.buffers.get(song.id) || null;
       }
       await this.unlock();
-      this.stop();
+      this.stop(-leadInSec);
       this._endedFired = false;
 
       if (!this.useFallback && this.buffer && this.ctx) {
@@ -302,9 +303,9 @@
       }
     }
 
-    stop() {
+    stop(resetTime = 0) {
       this.isPlaying = false;
-      this.pausedSongTime = 0;
+      this.pausedSongTime = resetTime;
       this._destroySource();
       if (this.fallbackEl) {
         try {
@@ -314,11 +315,37 @@
       }
     }
 
+    /**
+     * Speaker-accurate audio clock in AudioContext seconds.
+     * Uses getOutputTimestamp() + performance.now() interpolation to remove both
+     * speaker/DAC output latency (~30-60ms+) and audio-quantum step jitter.
+     */
+    _getHeardCtxTime() {
+      if (!this.ctx) return 0;
+      const raw = this.ctx.currentTime;
+      const fallbackLat = Math.min(
+        0.25,
+        Math.max(0, (this.ctx.outputLatency || 0) || (this.ctx.baseLatency || 0))
+      );
+      if (typeof this.ctx.getOutputTimestamp === 'function') {
+        try {
+          const ts = this.ctx.getOutputTimestamp();
+          if (ts && ts.contextTime > 0 && ts.performanceTime > 0) {
+            const heard = ts.contextTime + (performance.now() - ts.performanceTime) / 1000;
+            if (heard <= raw + 0.05 && heard >= raw - 0.35) {
+              return heard;
+            }
+          }
+        } catch (_) {}
+      }
+      return Math.max(0, raw - fallbackLat);
+    }
+
     getSongTime() {
       if (!this.isPlaying) return this.pausedSongTime;
 
       if (!this.useFallback && this.ctx) {
-        return this.ctx.currentTime - this.startCtxTime;
+        return this._getHeardCtxTime() - this.startCtxTime;
       }
 
       if (this.fallbackEl) {
@@ -426,6 +453,26 @@
         osc2.start(now);
         osc2.stop(now + 0.22);
       }
+    }
+
+    playHoldCompleteChime(lane) {
+      if (this.sfxVolume <= 0.01) return;
+      const ctx = this.ensureContext();
+      if (!ctx || ctx.state !== 'running') return;
+      const now = ctx.currentTime;
+      const baseFreq = LANE_FREQS[lane % 4] * 2;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(baseFreq, now);
+      osc.frequency.exponentialRampToValueAtTime(baseFreq * 1.25, now + 0.09);
+      gain.gain.setValueAtTime(0.0001, now);
+      gain.gain.linearRampToValueAtTime(0.11, now + 0.006);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.14);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.15);
     }
 
     playTapTick(lane) {

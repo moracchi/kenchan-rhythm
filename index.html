@@ -268,11 +268,11 @@
 
           <label class="setting-item">
             <div class="setting-row">
-              <span class="setting-label">タイミング調整（Bluetooth向け）</span>
+              <span class="setting-label">タイミング調整（端末・Bluetooth向け）</span>
               <span id="offsetValue" class="setting-val">0 ms</span>
             </div>
             <input id="offsetSlider" type="range" min="-150" max="150" step="5" value="0" />
-            <div class="setting-scale"><span>-150ms</span><span>0ms</span><span>+150ms</span></div>
+            <div class="setting-scale"><span>-150ms（早め）</span><span>0ms</span><span>+150ms（音が遅れる時）</span></div>
           </label>
 
           <label class="setting-item">
@@ -357,6 +357,10 @@
             <span class="judge-k">MISS</span>
             <span id="resMiss" class="judge-v">0</span>
           </div>
+        </div>
+
+        <div id="resTimingBox" class="result-timing-pill hidden">
+          <span id="resTimingText">平均タイミング: 0ms</span>
         </div>
 
         <!-- Per-Song Ranking Summary right inside Results -->

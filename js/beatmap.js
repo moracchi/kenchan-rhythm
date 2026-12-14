@@ -10,6 +10,7 @@
   'use strict';
 
   // Exact DP-tracked orchestral beat timestamps for Offenbach's Can-Can (160 -> 215 BPM accelerando)
+  // Calibrated by -4ms via 500fps transient onset cross-correlation
   const CAN_CAN_BEATS = [
     1.03, 1.39, 1.75, 2.09,   2.44, 2.83, 3.19, 3.56,   3.92, 4.27, 4.63, 4.97,   5.32, 5.68, 6.07, 6.47,
     6.84, 7.24, 7.63, 8.01,   8.40, 8.80, 9.18, 9.59,  10.04,10.43,10.78,11.11,  11.46,11.80,12.21,12.58,
@@ -31,7 +32,7 @@
    92.72,92.99,93.27,93.58,  93.84,94.10,94.36,94.65,  94.91,95.21,95.44,95.72,  96.03,96.29,96.50,96.76,
    97.00,97.31,97.61,97.92,  98.17,98.47,98.78,99.11,  99.39,99.69,99.97,100.22,100.48,100.75,101.05,101.37,
   101.65,101.92,102.18,102.44,102.75,103.05,103.31,103.62,103.95,104.25,104.53,104.81,105.14,105.42
-  ];
+  ].map((t) => Number((t - 0.004).toFixed(3)));
 
   const SONGS = [
     {
@@ -46,7 +47,7 @@
       duration: 209.8,
       endAt: 209.2,
       durationLabel: '3:29',
-      offset: 0.316,
+      offset: 0.308,
       audioUrl: 'assets/audio/kenchan-music.mp3',
       theme: 'prism',
       accentHex: '#00F5FF',
@@ -78,9 +79,10 @@
       bpm: 112.68,
       bpmLabel: '113 BPM',
       duration: 142.07,
-      endAt: 138.0,
+      endAt: 136.0,
       durationLabel: '2:22',
-      offset: 0.182,
+      offset: 0.199,
+      offsetShifts: [{ fromBeat: 19, deltaSec: -0.023 }],
       audioUrl: 'assets/audio/chess-type-beat.mp3',
       theme: 'gold',
       accentHex: '#FFD447',
@@ -108,7 +110,7 @@
       duration: 224.98,
       endAt: 223.8,
       durationLabel: '3:45',
-      offset: 0.742,
+      offset: 0.733,
       audioUrl: 'assets/audio/turkish-march.mp3',
       theme: 'sapphire',
       accentHex: '#38BDF8',
@@ -135,9 +137,9 @@
       bpm: 180.0,
       bpmLabel: '160–215 BPM',
       duration: 106.89,
-      endAt: 106.1,
+      endAt: 106.6,
       durationLabel: '1:47',
-      offset: 1.03,
+      offset: 1.026,
       beatTimes: CAN_CAN_BEATS,
       audioUrl: 'assets/audio/can-can.mp3',
       theme: 'ruby',
@@ -163,7 +165,7 @@
       duration: 178.57,
       endAt: 172.8,
       durationLabel: '2:58',
-      offset: 0.022,
+      offset: 0.017,
       audioUrl: 'assets/audio/neon-laser-horizon.mp3',
       theme: 'neon',
       accentHex: '#FF2E93',
@@ -221,7 +223,15 @@
       }
       return bt[idx] + (bt[idx + 1] - bt[idx]) * frac;
     }
-    return song.offset + beatFloat * song.beatDur;
+    let shift = 0;
+    if (song.offsetShifts && song.offsetShifts.length) {
+      for (let i = 0; i < song.offsetShifts.length; i++) {
+        if (beatFloat >= song.offsetShifts[i].fromBeat) {
+          shift += song.offsetShifts[i].deltaSec;
+        }
+      }
+    }
+    return song.offset + shift + beatFloat * song.beatDur;
   }
 
   function getBeatIndexAtTime(song, t) {

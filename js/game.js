@@ -13,8 +13,8 @@
 
   const WIN_PERFECT = 0.055;
   const WIN_GREAT   = 0.108;
-  const WIN_GOOD    = 0.158;
-  const WIN_MISS    = 0.180;
+  const WIN_GOOD    = 0.160;
+  const WIN_MISS    = 0.185;
   const LEAD_IN_SEC = 1.85;
 
   const KEY_TO_LANE = {
@@ -105,6 +105,8 @@
     resGreat: document.getElementById('resGreat'),
     resGood: document.getElementById('resGood'),
     resMiss: document.getElementById('resMiss'),
+    resTimingBox: document.getElementById('resTimingBox'),
+    resTimingText: document.getElementById('resTimingText'),
     resAllRankingBtn: document.getElementById('resAllRankingBtn'),
     resultRankingList: document.getElementById('resultRankingList'),
     retryBtn: document.getElementById('retryBtn'),
@@ -196,6 +198,10 @@
     combo: 0,
     maxCombo: 0,
     counts: { PERFECT: 0, GREAT: 0, GOOD: 0, MISS: 0 },
+    fastCount: 0,
+    lateCount: 0,
+    timingOffsetSumMs: 0,
+    timingHitCount: 0,
     totalWeightEarned: 0,
     totalWeightPossible: 0,
     lastSectionId: null,
@@ -204,7 +210,8 @@
     settingsReturnTo: 'title',
     rankingModalSongId: window.KenchanBeatmap.SONGS[0].id,
     rankingModalFilter: 'all',
-    finishTriggered: false
+    finishTriggered: false,
+    isStarting: false
   };
 
   // Multi-touch & Keyboard Tracking
@@ -671,6 +678,9 @@
   // GAME FLOW
   // ===========================================================================
   async function startGame(autoPlay) {
+    if (state.isStarting) return;
+    state.isStarting = true;
+
     if (state.countdownTimer) {
       clearInterval(state.countdownTimer);
       state.countdownTimer = null;
@@ -693,6 +703,10 @@
     state.combo = 0;
     state.maxCombo = 0;
     state.counts = { PERFECT: 0, GREAT: 0, GOOD: 0, MISS: 0 };
+    state.fastCount = 0;
+    state.lateCount = 0;
+    state.timingOffsetSumMs = 0;
+    state.timingHitCount = 0;
     state.totalWeightEarned = 0;
     state.totalWeightPossible = 0;
     state.lastSectionId = null;
@@ -722,9 +736,15 @@
     dom.progressBarFill.style.width = '0%';
 
     jacket.running = false;
-    state.mode = 'playing';
+    state.mode = 'countdown';
 
-    await audio.start(song, LEAD_IN_SEC);
+    try {
+      await audio.start(song, LEAD_IN_SEC);
+      state.songTime = getEffectiveSongTime();
+      state.mode = 'playing';
+    } finally {
+      state.isStarting = false;
+    }
   }
 
   function pauseGame() {
@@ -882,6 +902,21 @@
     dom.resGood.textContent = String(state.counts.GOOD);
     dom.resMiss.textContent = String(state.counts.MISS);
 
+    // Timing tendency summary (helps players see exact FAST/LATE balance or Bluetooth lag!)
+    if (dom.resTimingBox && dom.resTimingText) {
+      if (!state.autoPlay && state.timingHitCount > 0) {
+        const avgMs = Math.round(state.timingOffsetSumMs / state.timingHitCount);
+        const sign = avgMs > 0 ? '+' : '';
+        let hint = 'ほぼピッタリ！';
+        if (avgMs >= 18) hint = 'やや遅め（設定の＋調整がおすすめ）';
+        else if (avgMs <= -18) hint = 'やや早め（設定の−調整がおすすめ）';
+        dom.resTimingText.textContent = `平均タイミング: ${sign}${avgMs}ms（${hint}） • FAST ${state.fastCount} / LATE ${state.lateCount}`;
+        dom.resTimingBox.classList.remove('hidden');
+      } else {
+        dom.resTimingBox.classList.add('hidden');
+      }
+    }
+
     // Render Top 5 Per-Song Ranking right inside Results
     const songList = rankings[song.id] || [];
     if (songList.length === 0) {
@@ -917,18 +952,23 @@
   }
 
   function judgeLaneTap(lane) {
-    const nowT = state.songTime;
+    // Always query the live speaker-accurate audio clock at the exact instant of touch/keydown
+    const nowT = getEffectiveSongTime();
     let bestNote = null;
     let bestAbs = Infinity;
+    let bestSigned = 0;
 
     for (let i = 0; i < state.notes.length; i++) {
       const n = state.notes[i];
       if (n.judged || n.lane !== lane) continue;
-      const diff = n.time - nowT;
-      if (diff > WIN_MISS) break;
-      const absDiff = Math.abs(diff);
-      if (absDiff <= WIN_MISS && absDiff < bestAbs) {
+      // signed = nowT - n.time (< 0 means FAST/early, > 0 means LATE)
+      const signed = nowT - n.time;
+      if (signed < -WIN_GOOD) break; // too early: never let stray premature taps destroy upcoming notes
+      if (signed > WIN_MISS) continue;
+      const absDiff = Math.abs(signed);
+      if (absDiff < bestAbs) {
         bestAbs = absDiff;
+        bestSigned = signed;
         bestNote = n;
       }
     }
@@ -943,10 +983,26 @@
     else if (bestAbs <= WIN_GREAT) judgment = 'GREAT';
     else if (bestAbs <= WIN_GOOD) judgment = 'GOOD';
 
-    applyJudgment(bestNote, judgment, true);
+    let timingHint = null;
+    if (judgment !== 'MISS') {
+      const diffMs = bestSigned * 1000;
+      state.timingOffsetSumMs += diffMs;
+      state.timingHitCount++;
+      if (judgment !== 'PERFECT') {
+        if (bestSigned < 0) {
+          timingHint = 'FAST';
+          state.fastCount++;
+        } else {
+          timingHint = 'LATE';
+          state.lateCount++;
+        }
+      }
+    }
+
+    applyJudgment(bestNote, judgment, true, timingHint);
   }
 
-  function applyJudgment(note, judgment, playSound) {
+  function applyJudgment(note, judgment, playSound, timingHint) {
     note.judged = true;
     state.counts[judgment]++;
     state.totalWeightPossible += 1;
@@ -954,7 +1010,7 @@
     if (judgment === 'MISS') {
       note.holding = false;
       state.combo = 0;
-      stage.triggerHitEffect(note.lane, 'MISS', false);
+      stage.triggerHitEffect(note.lane, 'MISS', false, null);
       updateHudCombo();
       return;
     }
@@ -977,20 +1033,21 @@
     if (playSound) {
       audio.playHitChime(note.lane, judgment);
     }
-    stage.triggerHitEffect(note.lane, judgment, isFever);
+    stage.triggerHitEffect(note.lane, judgment, isFever, timingHint);
     updateHudCombo();
   }
 
   function handleHoldRelease(lane) {
-    const nowT = state.songTime;
+    const nowT = getEffectiveSongTime();
     for (let i = 0; i < state.notes.length; i++) {
       const n = state.notes[i];
       if (!n.holding || n.lane !== lane) continue;
       const endT = n.time + n.duration;
-      if (nowT >= endT - 0.16) {
+      if (nowT >= endT - 0.18) {
         completeHold(n);
       } else {
         n.holding = false;
+        stage.triggerHoldBreakEffect(lane);
       }
     }
   }
@@ -1000,7 +1057,8 @@
     note.holdComplete = true;
     const isFever = state.combo >= 25;
     state.score += isFever ? 450 : 300;
-    stage.triggerHitEffect(note.lane, 'PERFECT', isFever);
+    audio.playHoldCompleteChime(note.lane);
+    stage.triggerHitEffect(note.lane, 'PERFECT', isFever, null);
   }
 
   function getAccuracy() {
@@ -1133,6 +1191,7 @@
       mode: state.mode,
       nowSec,
       songTime: state.songTime,
+      song,
       beatDur: song.beatDur,
       offset: song.offset,
       beatTimes: song.beatTimes || null,

@@ -583,7 +583,7 @@
       }
     }
 
-    triggerHitEffect(lane, judgment, isFever) {
+    triggerHitEffect(lane, judgment, isFever, timingHint) {
       const x = this.getLaneX(lane);
       const y = this.layout.hitY;
       const col = LANE_COLORS[lane];
@@ -591,6 +591,7 @@
       if (judgment === 'MISS') {
         this.judgments.push({
           text: 'MISS',
+          subText: null,
           x,
           y: y - 48,
           age: 0,
@@ -667,10 +668,13 @@
         });
       }
 
-      // Floating judgment text
+      // Floating judgment text + subtle FAST/LATE timing indicator on GREAT/GOOD
       const labelColor = isPerfect ? '#FFFFFF' : isGreat ? '#FF9AD2' : '#FFE58F';
+      const subText = (!isPerfect && (timingHint === 'FAST' || timingHint === 'LATE')) ? timingHint : null;
       this.judgments.push({
         text: judgment,
+        subText,
+        subColor: subText === 'FAST' ? '#7CFBFF' : '#FFB088',
         x,
         y: y - 56,
         age: 0,
@@ -679,6 +683,22 @@
         glowColor: isPerfect ? col.hex : labelColor,
         scale: isPerfect ? 1.18 : 1.0,
         isPerfect
+      });
+    }
+
+    triggerHoldBreakEffect(lane) {
+      const x = this.getLaneX(lane);
+      const y = this.layout.hitY;
+      this.judgments.push({
+        text: 'BREAK',
+        subText: 'EARLY RELEASE',
+        subColor: '#94A3B8',
+        x,
+        y: y - 48,
+        age: 0,
+        life: 0.46,
+        color: '#CBD5E1',
+        scale: 0.86
       });
     }
 
@@ -985,9 +1005,12 @@
       } else {
         const firstBeat = Math.max(0, Math.floor((songTime - 0.1 - offset) / beatDur));
         const lastBeat = Math.ceil((songTime + travelTime + 0.1 - offset) / beatDur);
+        const getBT = (state.song && global.KenchanBeatmap && global.KenchanBeatmap.getBeatTime)
+          ? (idx) => global.KenchanBeatmap.getBeatTime(state.song, idx)
+          : (idx) => offset + idx * beatDur;
 
         for (let b = firstBeat; b <= lastBeat; b++) {
-          const bt = offset + b * beatDur;
+          const bt = getBT(b);
           const y = this._timeToY(bt, songTime, travelTime);
           if (y < 0 || y > hitY + 12) continue;
           const isMeasure = (b % 4) === 0;
@@ -1505,6 +1528,12 @@
           ctx.fillStyle = j.color;
         }
         ctx.fillText(j.text, 0, 0);
+
+        if (j.subText) {
+          ctx.font = '800 9.5px Outfit, sans-serif';
+          ctx.fillStyle = j.subColor || '#94A3B8';
+          ctx.fillText(j.subText, 0, 14);
+        }
         ctx.restore();
       }
 
