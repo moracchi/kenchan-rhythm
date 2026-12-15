@@ -10,6 +10,9 @@
   const STORAGE_LEGACY_RECORDS_KEY = 'kenchan_music_records_v1';
   const STORAGE_RANKINGS_KEY = 'kenchan_music_rankings_v2';
   const MAX_RANKING_ENTRIES = 10;
+  const DEFAULT_PLAYER_NAME = 'プレイヤー';
+  const MAX_PLAYER_NAME_LEN = 12;
+  const MAX_RECENT_NAMES = 6;
 
   const WIN_PERFECT = 0.055;
   const WIN_GREAT   = 0.108;
@@ -46,6 +49,8 @@
     countdownNumber: document.getElementById('countdownNumber'),
 
     titleScreen: document.getElementById('titleScreen'),
+    titlePlayerBtn: document.getElementById('titlePlayerBtn'),
+    titlePlayerName: document.getElementById('titlePlayerName'),
     titleRankingBtn: document.getElementById('titleRankingBtn'),
     titleSettingsBtn: document.getElementById('titleSettingsBtn'),
     songList: document.getElementById('songList'),
@@ -72,6 +77,13 @@
     rankingSongTabs: document.getElementById('rankingSongTabs'),
     rankingFilterBtns: Array.from(document.querySelectorAll('.filter-pill')),
     rankingModalList: document.getElementById('rankingModalList'),
+
+    playerOverlay: document.getElementById('playerOverlay'),
+    closePlayerBtn: document.getElementById('closePlayerBtn'),
+    playerForm: document.getElementById('playerForm'),
+    playerModalInput: document.getElementById('playerModalInput'),
+    playerModalRecentWrap: document.getElementById('playerModalRecentWrap'),
+    playerModalRecentList: document.getElementById('playerModalRecentList'),
 
     pauseOverlay: document.getElementById('pauseOverlay'),
     resumeBtn: document.getElementById('resumeBtn'),
@@ -107,6 +119,12 @@
     resMiss: document.getElementById('resMiss'),
     resTimingBox: document.getElementById('resTimingBox'),
     resTimingText: document.getElementById('resTimingText'),
+    resNameBox: document.getElementById('resNameBox'),
+    resNameForm: document.getElementById('resNameForm'),
+    resNameInput: document.getElementById('resNameInput'),
+    resSaveNameBtn: document.getElementById('resSaveNameBtn'),
+    resNameSavedBadge: document.getElementById('resNameSavedBadge'),
+    resRecentNames: document.getElementById('resRecentNames'),
     resAllRankingBtn: document.getElementById('resAllRankingBtn'),
     resultRankingList: document.getElementById('resultRankingList'),
     retryBtn: document.getElementById('retryBtn'),
@@ -133,8 +151,42 @@
     noteSpeed: 1.5,
     offsetMs: 0,
     sfxVolume: 45,
-    richEffects: true
+    richEffects: true,
+    playerName: DEFAULT_PLAYER_NAME,
+    recentNames: []
   }, loadJson(STORAGE_SETTINGS_KEY, {}));
+
+  if (!Array.isArray(settings.recentNames)) settings.recentNames = [];
+  settings.playerName = normalizePlayerName(settings.playerName);
+
+  function normalizePlayerName(raw) {
+    const cleaned = String(raw || '').trim().replace(/\s+/g, ' ');
+    if (!cleaned) return DEFAULT_PLAYER_NAME;
+    return Array.from(cleaned).slice(0, MAX_PLAYER_NAME_LEN).join('');
+  }
+
+  function getActivePlayerName() {
+    return normalizePlayerName(settings.playerName);
+  }
+
+  function setActivePlayerName(raw) {
+    const name = normalizePlayerName(raw);
+    settings.playerName = name;
+    if (name !== DEFAULT_PLAYER_NAME) {
+      settings.recentNames = [name].concat(
+        settings.recentNames.filter((n) => n !== name && n !== DEFAULT_PLAYER_NAME)
+      ).slice(0, MAX_RECENT_NAMES);
+    }
+    saveJson(STORAGE_SETTINGS_KEY, settings);
+    syncPlayerNameUI();
+    return name;
+  }
+
+  function syncPlayerNameUI() {
+    if (dom.titlePlayerName) {
+      dom.titlePlayerName.textContent = getActivePlayerName();
+    }
+  }
 
   // Per-song score rankings map: { [songId]: Array<RankingEntry> }
   function loadRankings() {
@@ -210,6 +262,9 @@
     settingsReturnTo: 'title',
     rankingModalSongId: window.KenchanBeatmap.SONGS[0].id,
     rankingModalFilter: 'all',
+    lastResultSongId: null,
+    lastResultEntryId: null,
+    nameSavedTimer: null,
     finishTriggered: false,
     isStarting: false
   };
@@ -229,6 +284,7 @@
   function init() {
     applySettingsToEngine();
     syncSettingsUI();
+    syncPlayerNameUI();
     renderSongSelector();
     selectSong(state.songId);
     selectDifficulty('normal');
@@ -360,12 +416,14 @@
     const rankCls = pos <= 3 ? ` rank-${pos}` : '';
     const newCls = (highlightId && entry.id === highlightId) ? ' is-new' : '';
     const gradeCls = entry.rank === 'S+' ? ' grade-sp' : entry.rank === 'A' ? ' grade-a' : (entry.rank === 'B' || entry.rank === 'C') ? ' grade-b' : '';
+    const playerName = normalizePlayerName(entry.name);
     const specialHtml = entry.special ? `<span class="rank-special-tag">${escapeHtml(entry.special)}</span>` : '';
     const dateHtml = (showDate && entry.date) ? `<span class="rank-date">${escapeHtml(entry.date)}</span>` : '';
 
     return `
       <div class="ranking-row${rankCls}${newCls}">
         <span class="rank-pos">${pos}</span>
+        <span class="rank-name" title="${escapeHtml(playerName)}">${escapeHtml(playerName)}</span>
         <span class="rank-score">${formatScore(entry.score)}</span>
         <span class="rank-grade${gradeCls}">${escapeHtml(entry.rank)}</span>
         <span class="rank-diff-tag ${escapeHtml(entry.difficulty)}">${escapeHtml(entry.difficulty)}</span>
@@ -403,6 +461,89 @@
 
   function closeRankingModal() {
     dom.rankingOverlay.classList.add('hidden');
+  }
+
+  // ===========================================================================
+  // PLAYER NICKNAME MODAL & RESULTS NAME REGISTRATION
+  // ===========================================================================
+  function renderRecentNameChips(container, activeName, onSelect) {
+    if (!container) return;
+    const names = settings.recentNames || [];
+    container.innerHTML = '';
+    if (names.length === 0) {
+      container.classList.add('hidden');
+      return;
+    }
+    container.classList.remove('hidden');
+    names.forEach((name) => {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.className = 'recent-name-chip' + (name === activeName ? ' active' : '');
+      chip.textContent = name;
+      chip.addEventListener('click', () => onSelect(name));
+      container.appendChild(chip);
+    });
+  }
+
+  function openPlayerModal() {
+    const cur = getActivePlayerName();
+    dom.playerModalInput.value = cur === DEFAULT_PLAYER_NAME ? '' : cur;
+    const hasRecent = (settings.recentNames || []).length > 0;
+    dom.playerModalRecentWrap.classList.toggle('hidden', !hasRecent);
+    renderRecentNameChips(dom.playerModalRecentList, cur, (picked) => {
+      setActivePlayerName(picked);
+      closePlayerModal();
+    });
+    dom.playerOverlay.classList.remove('hidden');
+    setTimeout(() => {
+      try { dom.playerModalInput.focus(); } catch (_) {}
+    }, 60);
+  }
+
+  function closePlayerModal() {
+    dom.playerOverlay.classList.add('hidden');
+    try { dom.playerModalInput.blur(); } catch (_) {}
+  }
+
+  function applyResultNameUpdate(rawName) {
+    const savedName = setActivePlayerName(rawName);
+    dom.resNameInput.value = savedName === DEFAULT_PLAYER_NAME ? '' : savedName;
+
+    if (state.lastResultSongId && state.lastResultEntryId) {
+      const list = rankings[state.lastResultSongId] || [];
+      const target = list.find((e) => e.id === state.lastResultEntryId);
+      if (target) {
+        target.name = savedName;
+        saveJson(STORAGE_RANKINGS_KEY, rankings);
+      }
+      renderResultRankingList(state.lastResultSongId, state.lastResultEntryId);
+    }
+
+    renderRecentNameChips(dom.resRecentNames, savedName, (picked) => {
+      applyResultNameUpdate(picked);
+    });
+
+    if (dom.resNameSavedBadge) {
+      dom.resNameSavedBadge.textContent = `「${savedName}」で登録しました ✓`;
+      dom.resNameSavedBadge.classList.remove('hidden');
+      if (state.nameSavedTimer) clearTimeout(state.nameSavedTimer);
+      state.nameSavedTimer = setTimeout(() => {
+        dom.resNameSavedBadge.classList.add('hidden');
+      }, 2600);
+    }
+    try { dom.resNameInput.blur(); } catch (_) {}
+  }
+
+  function renderResultRankingList(songId, highlightEntryId) {
+    const songList = rankings[songId] || [];
+    if (songList.length === 0) {
+      dom.resultRankingList.innerHTML = `<div class="ranking-empty">まだ記録がありません（手動プレイでランキングに登録されます）</div>`;
+    } else {
+      dom.resultRankingList.innerHTML = songList
+        .slice(0, 5)
+        .map((e, i) => buildRankingRowHtml(e, i, highlightEntryId, false))
+        .join('');
+    }
   }
 
   function renderRankingModalTabs() {
@@ -506,9 +647,24 @@
     // Title actions
     dom.startBtn.addEventListener('click', () => startGame(false));
     dom.autoPlayBtn.addEventListener('click', () => startGame(true));
+    dom.titlePlayerBtn.addEventListener('click', () => openPlayerModal());
     dom.titleSettingsBtn.addEventListener('click', () => openSettings('title'));
     dom.titleRankingBtn.addEventListener('click', () => openRankingModal(state.songId));
     dom.openFullRankingBtn.addEventListener('click', () => openRankingModal(state.songId));
+
+    // Player name modal actions
+    dom.closePlayerBtn.addEventListener('click', () => closePlayerModal());
+    dom.playerForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      setActivePlayerName(dom.playerModalInput.value);
+      closePlayerModal();
+    });
+
+    // Results screen instant name registration
+    dom.resNameForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      applyResultNameUpdate(dom.resNameInput.value);
+    });
 
     // Ranking modal actions
     dom.closeRankingBtn.addEventListener('click', () => closeRankingModal());
@@ -623,6 +779,10 @@
 
   function onKeyDown(e) {
     if (e.code === 'Escape') {
+      if (!dom.playerOverlay.classList.contains('hidden')) {
+        closePlayerModal();
+        return;
+      }
       if (!dom.rankingOverlay.classList.contains('hidden')) {
         closeRankingModal();
         return;
@@ -631,6 +791,8 @@
       else if (state.mode === 'paused' && dom.settingsOverlay.classList.contains('hidden')) resumeWithCountdown();
       return;
     }
+    const activeTag = document.activeElement ? document.activeElement.tagName : '';
+    if (activeTag === 'INPUT' || activeTag === 'TEXTAREA') return;
     if (state.mode !== 'playing' || state.autoPlay) return;
     if (e.repeat) return;
     const lane = KEY_TO_LANE[e.code];
@@ -719,6 +881,7 @@
     dom.pauseOverlay.classList.add('hidden');
     dom.settingsOverlay.classList.add('hidden');
     dom.rankingOverlay.classList.add('hidden');
+    dom.playerOverlay.classList.add('hidden');
     dom.resultOverlay.classList.add('hidden');
     dom.hud.classList.remove('hidden');
     dom.progressBarWrap.classList.remove('hidden');
@@ -816,11 +979,13 @@
     dom.pauseOverlay.classList.add('hidden');
     dom.settingsOverlay.classList.add('hidden');
     dom.rankingOverlay.classList.add('hidden');
+    dom.playerOverlay.classList.add('hidden');
     dom.resultOverlay.classList.add('hidden');
     dom.countdownOverlay.classList.add('hidden');
     dom.sectionBanner.classList.remove('show');
     dom.titleScreen.classList.remove('hidden');
 
+    syncPlayerNameUI();
     renderSongSelector();
     renderTitleRankingPreview();
   }
@@ -847,10 +1012,12 @@
 
     let newEntryId = null;
     let placedRank = -1;
+    const activeName = getActivePlayerName();
     if (!state.autoPlay) {
       newEntryId = 'run_' + Date.now() + '_' + Math.floor(Math.random() * 1000);
       placedRank = recordScoreToSongRanking(song.id, {
         id: newEntryId,
+        name: activeName,
         score: state.score,
         rank,
         difficulty: state.difficulty,
@@ -860,6 +1027,8 @@
         date: formatShortDate(new Date())
       });
     }
+    state.lastResultSongId = song.id;
+    state.lastResultEntryId = placedRank > 0 ? newEntryId : null;
 
     dom.resTrackTitle.textContent = song.title;
     dom.resDiffBadge.textContent = state.difficulty.toUpperCase() + (state.autoPlay ? ' (AUTO)' : '');
@@ -917,16 +1086,22 @@
       }
     }
 
-    // Render Top 5 Per-Song Ranking right inside Results
-    const songList = rankings[song.id] || [];
-    if (songList.length === 0) {
-      dom.resultRankingList.innerHTML = `<div class="ranking-empty">まだ記録がありません（手動プレイでランキングに登録されます）</div>`;
-    } else {
-      dom.resultRankingList.innerHTML = songList
-        .slice(0, 5)
-        .map((e, i) => buildRankingRowHtml(e, i, newEntryId, false))
-        .join('');
+    // Show instant nickname registration bar when manual play places into Top 10
+    if (dom.resNameBox) {
+      if (!state.autoPlay && placedRank > 0) {
+        dom.resNameBox.classList.remove('hidden');
+        dom.resNameInput.value = activeName === DEFAULT_PLAYER_NAME ? '' : activeName;
+        if (dom.resNameSavedBadge) dom.resNameSavedBadge.classList.add('hidden');
+        renderRecentNameChips(dom.resRecentNames, activeName, (picked) => {
+          applyResultNameUpdate(picked);
+        });
+      } else {
+        dom.resNameBox.classList.add('hidden');
+      }
     }
+
+    // Render Top 5 Per-Song Ranking right inside Results
+    renderResultRankingList(song.id, newEntryId);
 
     dom.resultOverlay.classList.remove('hidden');
     animateResultScore(state.score);

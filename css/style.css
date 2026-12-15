@@ -118,6 +118,39 @@ html, body {
   transform: scale(0.96);
 }
 
+.player-pill-btn {
+  height: 40px;
+  max-width: 158px;
+  padding: 0 12px 0 10px;
+  border-radius: 999px;
+  color: var(--text-main);
+  font-family: var(--font-jp);
+  font-size: 12px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.player-pill-btn svg {
+  color: var(--cyan);
+  flex-shrink: 0;
+}
+
+.player-pill-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.player-pill-btn:hover, .player-pill-btn:active {
+  border-color: rgba(0, 245, 255, 0.6);
+  box-shadow: 0 0 18px rgba(0, 245, 255, 0.28);
+  transform: scale(0.97);
+}
+
 /* ============ HUD (PLAYING) ============ */
 .hud {
   position: fixed;
@@ -945,12 +978,30 @@ html, body {
   color: #1c0b03;
 }
 
+.rank-name {
+  font-family: var(--font-jp);
+  font-size: 12.5px;
+  font-weight: 700;
+  color: rgba(248, 250, 252, 0.94);
+  flex: 1 1 56px;
+  min-width: 44px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: left;
+}
+
+.ranking-row.rank-1 .rank-name {
+  color: #fff3c4;
+}
+
 .rank-score {
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 800;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   font-variant-numeric: tabular-nums;
   color: #ffffff;
+  flex-shrink: 0;
 }
 
 .rank-grade {
@@ -992,13 +1043,13 @@ html, body {
 .rank-diff-tag.hard { color: #ffe58f; background: rgba(255, 212, 71, 0.16); }
 
 .rank-right-meta {
-  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 6px;
   font-size: 11px;
   color: var(--text-muted);
   font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
 }
 
 .rank-special-tag {
@@ -1024,8 +1075,165 @@ html, body {
 
 /* Ranking Modal Tabs & Filters */
 .modal-card.ranking-modal-card {
-  width: min(540px, 100%);
+  width: min(560px, 100%);
   text-align: left;
+}
+
+/* Player Name Modal & Inputs (iOS Safari zoom-safe 16px + text selection enabled) */
+.modal-card.player-modal-card {
+  width: min(420px, 100%);
+  text-align: left;
+}
+
+.player-modal-desc {
+  margin: -8px 0 16px;
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--text-dim);
+}
+
+.player-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.name-input {
+  width: 100%;
+  height: 46px;
+  padding: 0 14px;
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.065);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #ffffff;
+  font-family: var(--font-jp);
+  font-size: 16px;
+  font-weight: 700;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+  touch-action: manipulation;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+
+.name-input::placeholder {
+  color: rgba(148, 163, 184, 0.62);
+  font-weight: 500;
+}
+
+.name-input:focus {
+  border-color: rgba(0, 245, 255, 0.78);
+  background: rgba(0, 245, 255, 0.08);
+  box-shadow: 0 0 18px rgba(0, 245, 255, 0.22);
+}
+
+.name-input-compact {
+  height: 40px;
+  padding: 0 12px;
+  border-radius: 11px;
+}
+
+.recent-names-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.recent-names-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.recent-names-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.recent-name-chip {
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(248, 250, 252, 0.9);
+  font-family: var(--font-jp);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.recent-name-chip:hover, .recent-name-chip.active {
+  background: rgba(0, 245, 255, 0.18);
+  border-color: rgba(0, 245, 255, 0.65);
+  color: #ffffff;
+}
+
+/* Results Screen Instant Name Registration Bar */
+.result-name-box {
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(0, 245, 255, 0.08), rgba(168, 85, 247, 0.08));
+  border: 1px solid rgba(0, 245, 255, 0.24);
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.result-name-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.result-name-label {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.9);
+  letter-spacing: 0.04em;
+}
+
+.name-saved-badge {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--cyan);
+  text-shadow: 0 0 10px rgba(0, 245, 255, 0.5);
+}
+
+.result-name-form {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.result-name-form .name-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.btn-save-name {
+  height: 40px;
+  padding: 0 14px;
+  border-radius: 11px;
+  border: 1px solid rgba(0, 245, 255, 0.55);
+  background: linear-gradient(135deg, rgba(0, 245, 255, 0.28), rgba(168, 85, 247, 0.3));
+  color: #ffffff;
+  font-family: var(--font-jp);
+  font-size: 12.5px;
+  font-weight: 800;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: transform 0.14s ease, box-shadow 0.18s ease;
+}
+
+.btn-save-name:hover, .btn-save-name:active {
+  box-shadow: 0 0 16px rgba(0, 245, 255, 0.35);
+  transform: scale(0.97);
 }
 
 .ranking-song-tabs {
@@ -1587,16 +1795,42 @@ input[type="range"]::-webkit-slider-thumb {
 
   .title-top-bar {
     margin-bottom: 10px;
+    gap: 6px;
   }
 
   .title-brand {
     flex-direction: column;
     align-items: flex-start;
-    gap: 4px;
+    gap: 3px;
+    min-width: 0;
+  }
+
+  .pill-tag {
+    font-size: 9px;
+    padding: 3px 9px;
   }
 
   .brand-heading {
-    font-size: 19px;
+    font-size: 15.5px;
+    letter-spacing: 0.02em;
+    white-space: nowrap;
+  }
+
+  .top-bar-actions {
+    gap: 5px;
+  }
+
+  .icon-btn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .player-pill-btn {
+    height: 34px;
+    max-width: 96px;
+    padding: 0 8px 0 7px;
+    font-size: 11px;
+    gap: 4px;
   }
 
   .song-selector-section {
@@ -1671,6 +1905,42 @@ input[type="range"]::-webkit-slider-thumb {
   .controls-hint {
     text-align: center;
     font-size: 10.5px;
+  }
+
+  .ranking-row {
+    gap: 5px;
+    padding: 6px 7px;
+  }
+
+  .rank-pos {
+    width: 21px;
+    height: 20px;
+    font-size: 10.5px;
+  }
+
+  .rank-name {
+    font-size: 11.5px;
+    min-width: 40px;
+  }
+
+  .rank-score {
+    font-size: 12.5px;
+    letter-spacing: 0.02em;
+  }
+
+  .rank-grade {
+    font-size: 10px;
+    padding: 1px 5px;
+  }
+
+  .rank-diff-tag {
+    font-size: 8.5px;
+    padding: 1px 5px;
+  }
+
+  .rank-right-meta {
+    font-size: 10px;
+    gap: 4px;
   }
 
   .rank-date {

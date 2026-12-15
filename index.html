@@ -79,6 +79,13 @@
             <h1 class="brand-heading">けんちゃんミュージック</h1>
           </div>
           <div class="top-bar-actions">
+            <button id="titlePlayerBtn" class="player-pill-btn glass-pill" type="button" aria-label="プレイヤー名を変更" title="プレイヤー名を変更">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+                <circle cx="12" cy="7" r="4"/>
+              </svg>
+              <span id="titlePlayerName" class="player-pill-name">プレイヤー</span>
+            </button>
             <button id="titleRankingBtn" class="icon-btn glass-pill" type="button" aria-label="曲別ランキング" title="曲別ランキングを見る">
               <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/>
@@ -223,6 +230,40 @@
       </div>
     </div>
 
+    <!-- PLAYER NAME MODAL -->
+    <div id="playerOverlay" class="overlay-screen modal-overlay hidden" role="dialog" aria-modal="true" aria-label="プレイヤー名設定">
+      <div class="modal-card glass-panel player-modal-card">
+        <div class="settings-header">
+          <div>
+            <div class="modal-eyebrow">PLAYER PROFILE</div>
+            <h2 class="modal-title">プレイヤー名</h2>
+          </div>
+          <button id="closePlayerBtn" class="icon-btn glass-pill" type="button" aria-label="閉じる">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+              <line x1="6" y1="6" x2="18" y2="18"/>
+              <line x1="18" y1="6" x2="6" y2="18"/>
+            </svg>
+          </button>
+        </div>
+
+        <p class="player-modal-desc">ランキングに登録するニックネームを設定できます（最大12文字）。家族や友達と交代で遊ぶときもここからすぐ切り替えられます。</p>
+
+        <form id="playerForm" class="player-form">
+          <input id="playerModalInput" class="name-input" type="text" maxlength="12" autocomplete="off" enterkeyhint="done" placeholder="なまえ（例: けんちゃん）" />
+
+          <div id="playerModalRecentWrap" class="recent-names-wrap hidden">
+            <div class="recent-names-label">最近使った名前（タップで切替）</div>
+            <div id="playerModalRecentList" class="recent-names-chips"></div>
+          </div>
+
+          <button id="savePlayerBtn" class="btn-primary full-width" type="submit">
+            <span class="btn-glow"></span>
+            <span>この名前でプレイ</span>
+          </button>
+        </form>
+      </div>
+    </div>
+
     <!-- PAUSE MODAL -->
     <div id="pauseOverlay" class="overlay-screen modal-overlay hidden" role="dialog" aria-modal="true" aria-label="一時停止">
       <div class="modal-card glass-panel">
@@ -361,6 +402,19 @@
 
         <div id="resTimingBox" class="result-timing-pill hidden">
           <span id="resTimingText">平均タイミング: 0ms</span>
+        </div>
+
+        <!-- Instant Player Nickname Registration for Ranked Run -->
+        <div id="resNameBox" class="result-name-box hidden">
+          <div class="result-name-head">
+            <span class="result-name-label">ランキング登録名</span>
+            <span id="resNameSavedBadge" class="name-saved-badge hidden">登録しました ✓</span>
+          </div>
+          <form id="resNameForm" class="result-name-form">
+            <input id="resNameInput" class="name-input name-input-compact" type="text" maxlength="12" autocomplete="off" enterkeyhint="done" placeholder="なまえ（例: けんちゃん）" />
+            <button id="resSaveNameBtn" class="btn-save-name" type="submit">名前を登録</button>
+          </form>
+          <div id="resRecentNames" class="recent-names-chips hidden"></div>
         </div>
 
         <!-- Per-Song Ranking Summary right inside Results -->
