@@ -574,6 +574,12 @@ html, body {
   box-shadow: 0 0 22px rgba(255, 46, 147, 0.25);
 }
 
+.song-card.active[data-theme="birthday"] {
+  background: linear-gradient(135deg, rgba(255, 119, 200, 0.24), rgba(255, 212, 71, 0.16), rgba(0, 245, 255, 0.12));
+  border-color: rgba(255, 140, 208, 0.84);
+  box-shadow: 0 0 24px rgba(255, 119, 200, 0.28);
+}
+
 .song-num {
   width: 30px;
   height: 30px;
@@ -619,6 +625,12 @@ html, body {
   background: linear-gradient(135deg, #ff2e93, #00f5ff);
   color: #ffffff;
   box-shadow: 0 0 12px rgba(255, 46, 147, 0.55);
+}
+
+.song-card.active[data-theme="birthday"] .song-num {
+  background: linear-gradient(135deg, #ff77c8, #ffd447);
+  color: #24091e;
+  box-shadow: 0 0 14px rgba(255, 119, 200, 0.58);
 }
 
 .song-card-body {

@@ -185,13 +185,39 @@
         { startM: 91,  endM: 105, id: 'final',     label: 'FINAL HORIZON',     mood: 'super' },
         { startM: 106, endM: 115, id: 'outro',     label: 'NEON AFTERGLOW',    mood: 'calm' }
       ]
+    },
+    {
+      id: 'happy-birthday',
+      number: '06',
+      title: 'ハッピーバースデー トゥー ユー',
+      artist: 'Luminous Prism Mix',
+      licenseBadge: 'Public Domain',
+      credit: 'Happy Birthday to You (Public Domain Melody / Original Prism Mix)',
+      bpm: 132.0,
+      bpmLabel: '132 BPM',
+      beatsPerMeasure: 3,
+      duration: 33.8,
+      endAt: 33.4,
+      durationLabel: '0:34',
+      offset: 0.500,
+      audioUrl: 'assets/audio/happy-birthday.wav',
+      theme: 'birthday',
+      accentHex: '#FF77C8',
+      sections: [
+        { startM: 0,  endM: 1,  id: 'intro',   label: 'BIRTHDAY SPARKLE',  mood: 'calm' },
+        { startM: 2,  endM: 9,  id: 'verse1',  label: 'MUSIC BOX WALTZ',   mood: 'playful' },
+        { startM: 10, endM: 11, id: 'bridge',  label: 'PRISM KEY CHANGE',  mood: 'build' },
+        { startM: 12, endM: 19, id: 'verse2',  label: 'BIRTHDAY PARTY!',   mood: 'fever' },
+        { startM: 20, endM: 23, id: 'finale',  label: 'GRAND CELEBRATION', mood: 'super' }
+      ]
     }
   ];
 
-  // Attach derived beatDur & measureDur
+  // Attach derived beatDur & measureDur (supports 4/4 and 3/4 waltz meters!)
   SONGS.forEach((s) => {
+    s.beatsPerMeasure = s.beatsPerMeasure || 4;
     s.beatDur = 60 / s.bpm;
-    s.measureDur = s.beatDur * 4;
+    s.measureDur = s.beatDur * s.beatsPerMeasure;
   });
 
   function getSongById(songId) {
@@ -261,16 +287,18 @@
       t = songIdOrTime;
     }
     if (t < song.offset) return song.sections[0];
-    const m = Math.floor(getBeatIndexAtTime(song, t) / 4);
+    const beatsPerBar = song.beatsPerMeasure || 4;
+    const m = Math.floor(getBeatIndexAtTime(song, t) / beatsPerBar);
     return getSectionAtMeasure(song, Math.max(0, m));
   }
 
   function createBuilder(song, maxNoteTime) {
     const raw = [];
     let chordCounter = 1;
+    const beatsPerBar = song.beatsPerMeasure || 4;
 
     function beatTime(measure, beatOffset) {
-      return getBeatTime(song, measure * 4 + beatOffset);
+      return getBeatTime(song, measure * beatsPerBar + beatOffset);
     }
 
     function addNote(measure, beat, lane, opts) {
@@ -1375,6 +1403,119 @@
     return finalize(diff);
   }
 
+  // ===========================================================================
+  // SONG 6 CHART: ハッピーバースデー トゥー ユー (132 BPM, 3/4 Waltz, Offset 0.500s)
+  // Melody-synced luminous birthday celebration!
+  // ===========================================================================
+  function buildHappyBirthdayChart(song, diff) {
+    const { seq, finalize } = createBuilder(song, 32.8);
+
+    // M0 - M1 : BIRTHDAY SPARKLE INTRO (arpeggio + pickup "Hap-py")
+    if (diff === 'easy') {
+      seq(0, [[0, 0, 0, true], [1.5, 2]]);
+      seq(1, [[0, 1, 0, true], [2.0, 0]]);
+    } else if (diff === 'normal') {
+      seq(0, [[0, 0, 0, true], [1, 1], [2, 2]]);
+      seq(1, [[0, 3, 0, true], [1, 2], [2.0, 0], [2.5, 1]]);
+    } else {
+      seq(0, [[0, 0, 0, true], [0.5, 1], [1, 2], [1.5, 3], [2, 2], [2.5, 1]]);
+      seq(1, [[0, [0, 3], 0, true], [1, [1, 2]], [2.0, 0], [2.5, 1]]);
+    }
+
+    // M2 - M9 : VERSE 1 — MUSIC BOX WALTZ (F Major — melody contour!)
+    if (diff === 'easy') {
+      // "Birth-day to | You~"
+      seq(2, [[0, 1, 0, true], [1, 0], [2, 2]]);
+      seq(3, [[0, 2, 1.4, true], [2.0, 0]]);
+      // "Birth-day to | You~"
+      seq(4, [[0, 1, 0, true], [1, 0], [2, 3]]);
+      seq(5, [[0, 2, 1.4, true], [2.0, 0]]);
+      // "Birth-day dear | Ken-chan~"
+      seq(6, [[0, 3, 0, true], [1, 2], [2, 1]]);
+      seq(7, [[0, 1, 0, true], [1, 0], [2.0, 3]]);
+      // "Birth-day to | You~!"
+      seq(8, [[0, 2, 0, true], [1, 1], [2, 2]]);
+      seq(9, [[0, 1, 1.8, true]]);
+    } else if (diff === 'normal') {
+      seq(2, [[0, 1, 0, true], [1, 0], [2, 2, 0, true]]);
+      seq(3, [[0, 2, 1.4, true], [2.0, 0], [2.5, 1]]);
+      seq(4, [[0, 2, 0, true], [1, 1], [2, 3, 0, true]]);
+      seq(5, [[0, 2, 1.4, true], [2.0, 0], [2.5, 1]]);
+      seq(6, [[0, 3, 0, true], [1, 2], [2, 1, 0, true]]);
+      seq(7, [[0, 1, 0, true], [1, 0], [2.0, 3], [2.5, 2]]);
+      seq(8, [[0, 2, 0, true], [1, 1], [2, 2, 0, true]]);
+      seq(9, [[0, [1, 2], 1.8, true]]);
+    } else {
+      seq(2, [[0, [0, 2], 0, true], [1, 1], [2, 3, 0, true], [2.5, 2]]);
+      seq(3, [[0, 2, 1.3, true], [1, 0], [2.0, 1], [2.5, 2]]);
+      seq(4, [[0, [1, 3], 0, true], [1, 2], [2, 3, 0, true], [2.5, 1]]);
+      seq(5, [[0, 2, 1.3, true], [1, 3], [2.0, 0], [2.5, 1]]);
+      seq(6, [[0, [0, 3], 0, true], [0.5, 2], [1, 2], [2, 1, 0, true], [2.5, 0]]);
+      seq(7, [[0, [1, 2], 0, true], [1, 0], [1.5, 1], [2.0, 3], [2.5, 2]]);
+      seq(8, [[0, [0, 2], 0, true], [1, 1], [1.5, 3], [2, 2, 0, true]]);
+      seq(9, [[0, [0, 3], 1.7, true], [2, 1], [2.5, 2]]);
+    }
+
+    // M10 - M11 : PRISM KEY CHANGE (rising arpeggio + clap buildup into G Major!)
+    if (diff === 'easy') {
+      seq(10, [[0, 0, 0, true], [1, 1], [2, 2]]);
+      seq(11, [[0, 3, 0, true], [2.0, 0]]);
+    } else if (diff === 'normal') {
+      seq(10, [[0, 0, 0, true], [1, 1], [2, 2, 0, true]]);
+      seq(11, [[0, 3, 0, true], [1, [1, 2], 0, true], [2.0, 0], [2.5, 1]]);
+    } else {
+      seq(10, [[0, 0, 0, true], [0.5, 1], [1, 2], [1.5, 3], [2, 2, 0, true], [2.5, 1]]);
+      seq(11, [[0, [0, 3], 0, true], [0.5, 1], [1, [1, 2], 0, true], [1.5, 3], [2.0, 0], [2.5, 1]]);
+    }
+
+    // M12 - M19 : VERSE 2 — BIRTHDAY PARTY! (G Major celebratory drop!)
+    if (diff === 'easy') {
+      seq(12, [[0, 1, 0, true], [1, 0], [2, 2]]);
+      seq(13, [[0, 2, 1.4, true], [2.0, 0]]);
+      seq(14, [[0, 1, 0, true], [1, 0], [2, 3]]);
+      seq(15, [[0, 2, 1.4, true], [2.0, 0]]);
+      seq(16, [[0, 3, 0, true], [1, 2], [2, 1]]);
+      seq(17, [[0, 1, 0, true], [1, 0], [2.0, 3]]);
+      seq(18, [[0, 2, 0, true], [1, 1], [2, 2]]);
+      seq(19, [[0, 1, 1.4, true], [2.0, 3]]);
+    } else if (diff === 'normal') {
+      seq(12, [[0, [0, 2], 0, true], [1, 1], [2, 3, 0, true]]);
+      seq(13, [[0, 2, 1.4, true], [2.0, 0], [2.5, 1]]);
+      seq(14, [[0, [1, 3], 0, true], [1, 2], [2, 3, 0, true]]);
+      seq(15, [[0, 2, 1.4, true], [2.0, 0], [2.5, 1]]);
+      seq(16, [[0, [0, 3], 0, true], [1, 2], [2, 1, 0, true]]);
+      seq(17, [[0, [1, 2], 0, true], [1, 0], [2.0, 3], [2.5, 2]]);
+      seq(18, [[0, [0, 2], 0, true], [1, 1], [2, [1, 3], 0, true]]);
+      seq(19, [[0, [0, 3], 1.4, true], [2.0, 3], [2.5, 2]]);
+    } else {
+      seq(12, [[0, [0, 3], 0, true], [0.5, 1], [1, 2], [1.5, 0], [2, [1, 3], 0, true], [2.5, 2]]);
+      seq(13, [[0, [1, 2], 1.3, true], [1, 3], [2.0, 0], [2.5, 1]]);
+      seq(14, [[0, [0, 2], 0, true], [0.5, 3], [1, 1], [1.5, 2], [2, [0, 3], 0, true], [2.5, 1]]);
+      seq(15, [[0, [1, 2], 1.3, true], [1, 0], [2.0, 1], [2.5, 2]]);
+      seq(16, [[0, [0, 3], 0, true], [0.5, 2], [1, [1, 3], 0, true], [1.5, 0], [2, 1, 0, true], [2.5, 2]]);
+      seq(17, [[0, [0, 2], 0, true], [0.5, 1], [1, 0], [1.5, 2], [2.0, 3], [2.5, 2]]);
+      seq(18, [[0, [1, 3], 0, true], [0.5, 2], [1, 0], [1.5, 1], [2, [0, 3], 0, true], [2.5, 2]]);
+      seq(19, [[0, [1, 2], 1.3, true], [1, 0], [2.0, 3], [2.5, 2]]);
+    }
+
+    // M20 - M22 : GRAND CELEBRATION FINALE TAG & SPARKLE GLISSANDO!
+    if (diff === 'easy') {
+      seq(20, [[0, 2, 0, true], [1, 1], [2, 3, 0, true]]);
+      seq(21, [[0, 2, 1.5, true], [2, 1]]);
+      seq(22, [[0, 2], [2.0, [1, 2], 0, true]]);
+    } else if (diff === 'normal') {
+      seq(20, [[0, [0, 3], 0, true], [1, 1], [2, [1, 2], 0, true]]);
+      seq(21, [[0, [0, 3], 1.0, true], [1.5, 1], [2, 2], [2.5, 3]]);
+      seq(22, [[0, 0], [0.5, 1], [1, 2], [2.0, [0, 3], 0, true]]);
+    } else {
+      seq(20, [[0, [0, 3], 0, true], [0.5, 2], [1, [1, 2], 0, true], [1.5, 0], [2, [1, 3], 0, true], [2.5, 2]]);
+      seq(21, [[0, [0, 3], 0, true], [1.0, 0], [1.25, 1], [1.5, 2], [1.75, 3], [2.0, 2], [2.25, 1], [2.5, 0], [2.75, 1]]);
+      seq(22, [[0, 2], [0.5, 3], [1.0, [1, 2], 0, true], [2.0, [0, 3], 0, true]]);
+    }
+
+    return finalize(diff);
+  }
+
   function generateBeatmap(songIdOrDiff, maybeDiff) {
     let songId = 'kenchan-music';
     let diff = 'normal';
@@ -1399,6 +1540,9 @@
     }
     if (song.id === 'neon-laser-horizon') {
       return buildNeonLaserChart(song, diff);
+    }
+    if (song.id === 'happy-birthday') {
+      return buildHappyBirthdayChart(song, diff);
     }
     return buildKenchanMusicChart(song, diff);
   }

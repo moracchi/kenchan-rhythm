@@ -100,6 +100,7 @@
       const isSapphire = theme === 'sapphire';
       const isRuby = theme === 'ruby';
       const isNeon = theme === 'neon';
+      const isBirthday = theme === 'birthday';
 
       // Theme-specific deep obsidian sky backdrop
       const bg = ctx.createRadialGradient(cx, cy, 10, cx, cy, w * 0.72);
@@ -119,6 +120,10 @@
         bg.addColorStop(0, '#230833');
         bg.addColorStop(0.52, '#0d041d');
         bg.addColorStop(1, '#020108');
+      } else if (isBirthday) {
+        bg.addColorStop(0, '#2d1130');
+        bg.addColorStop(0.5, '#120820');
+        bg.addColorStop(1, '#030208');
       } else {
         bg.addColorStop(0, '#14112e');
         bg.addColorStop(0.52, '#070614');
@@ -135,6 +140,7 @@
         : isSapphire ? [0, 3, 0, 0]
         : isRuby ? [1, 2, 1, 2]
         : isNeon ? [1, 0, 3, 1]
+        : isBirthday ? [1, 2, 0, 2]
         : [0, 1, 2, 3];
       for (let i = 0; i < 4; i++) {
         const a = tSec * (0.42 + i * 0.08) + (i * Math.PI) / 2;
@@ -222,6 +228,21 @@
           ctx.stroke();
         }
         ctx.restore();
+      } else if (isBirthday) {
+        // Floating glowing birthday confetti sparkles!
+        ctx.save();
+        for (let cf = 0; cf < 18; cf++) {
+          const cfCol = LANE_COLORS[cf % 4];
+          const px = ((cf * 53 + Math.sin(tSec * 1.1 + cf) * 26) % w + w) % w;
+          const py = ((cf * 37 + tSec * (22 + (cf % 3) * 10)) % (h + 24)) - 12;
+          ctx.save();
+          ctx.translate(px, py);
+          ctx.rotate(tSec * (1.2 + (cf % 3) * 0.4) + cf);
+          ctx.fillStyle = `rgba(${cfCol.r},${cfCol.g},${cfCol.b},0.48)`;
+          ctx.fillRect(-4, -2, 8, 4);
+          ctx.restore();
+        }
+        ctx.restore();
       }
 
       // Sweeping silky light ribbons
@@ -229,6 +250,7 @@
         : isSapphire ? [0, 3, 0]
         : isRuby ? [1, 2, 1]
         : isNeon ? [1, 0, 3]
+        : isBirthday ? [1, 2, 0]
         : [0, 1, 2];
       for (let r = 0; r < 3; r++) {
         const c = LANE_COLORS[ribbonOrder[r]];
@@ -301,6 +323,10 @@
         pGrad.addColorStop(0, 'rgba(0, 245, 255, 0.42)');
         pGrad.addColorStop(0.5, 'rgba(255, 46, 147, 0.28)');
         pGrad.addColorStop(1, 'rgba(168, 85, 247, 0.42)');
+      } else if (isBirthday) {
+        pGrad.addColorStop(0, 'rgba(255, 119, 200, 0.44)');
+        pGrad.addColorStop(0.5, 'rgba(255, 212, 71, 0.34)');
+        pGrad.addColorStop(1, 'rgba(0, 245, 255, 0.38)');
       } else {
         pGrad.addColorStop(0, 'rgba(0, 245, 255, 0.34)');
         pGrad.addColorStop(0.5, 'rgba(168, 85, 247, 0.22)');
@@ -341,6 +367,16 @@
         ctx.moveTo(0, -76);
         ctx.lineTo(74, 58);
         ctx.lineTo(-74, 58);
+      } else if (isBirthday) {
+        // Festive 10-point celebration birthday star jewel!
+        for (let p = 0; p < 10; p++) {
+          const ang = (p / 10) * Math.PI * 2 - Math.PI / 2;
+          const rad = p % 2 === 0 ? 78 : 40;
+          const px = Math.cos(ang) * rad;
+          const py = Math.sin(ang) * rad;
+          if (p === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
       } else {
         ctx.moveTo(0, -ry);
         ctx.lineTo(rx, 0);
@@ -372,6 +408,11 @@
         sGrad.addColorStop(0.42, '#FFFFFF');
         sGrad.addColorStop(0.72, '#FF2E93');
         sGrad.addColorStop(1, '#A855F7');
+      } else if (isBirthday) {
+        sGrad.addColorStop(0, '#FF77C8');
+        sGrad.addColorStop(0.38, '#FFF4B8');
+        sGrad.addColorStop(0.7, '#FFD447');
+        sGrad.addColorStop(1, '#00F5FF');
       } else {
         sGrad.addColorStop(0, '#00F5FF');
         sGrad.addColorStop(0.35, '#FFFFFF');
@@ -382,7 +423,7 @@
       ctx.lineWidth = 2.4;
       ctx.stroke();
 
-      // Inner moving crystal facets
+      // Inner moving crystal facets + golden candle-star glow on Birthday theme
       ctx.strokeStyle = 'rgba(255,255,255,0.42)';
       ctx.lineWidth = 1.2;
       ctx.beginPath();
@@ -402,6 +443,9 @@
 
       const corePulse = 24 + Math.sin(tSec * 3.8) * 5;
       drawStarFlare(ctx, facetOffset * 0.45, isNeon ? 6 : 0, corePulse * 1.8, 0.92, tSec * 0.5, '#FFFFFF');
+      if (isBirthday) {
+        drawStarFlare(ctx, 0, -74, 22 + Math.sin(tSec * 6.5) * 6, 0.95, tSec * 0.8, '#FFE680');
+      }
       ctx.restore();
 
       // Orbiting 4-color light orbs
@@ -975,9 +1019,10 @@
         ctx.fillRect(lx + 1, 0, laneW - 2, h);
       }
 
-      // Beat-synced horizontal pulse guide lines scrolling down cleanly
+      // Beat-synced horizontal pulse guide lines scrolling down cleanly (supports 4/4 & 3/4 waltz!)
       const beatDur = state.beatDur || (global.KenchanBeatmap ? global.KenchanBeatmap.BEAT_DUR : 0.5263158);
       const offset = state.offset !== undefined ? state.offset : (global.KenchanBeatmap ? global.KenchanBeatmap.OFFSET : 0.316);
+      const beatsPerBar = (state.song && state.song.beatsPerMeasure) || 4;
       const travelTime = this._getTravelTime(state.noteSpeed);
       const songTime = state.songTime;
       const beatTimes = state.beatTimes;
@@ -991,7 +1036,7 @@
           if (bt > maxT) break;
           const y = this._timeToY(bt, songTime, travelTime);
           if (y < 0 || y > hitY + 12) continue;
-          const isMeasure = (b % 4) === 0;
+          const isMeasure = (b % beatsPerBar) === 0;
           const fadeTop = Math.min(1, y / (hitY * 0.25));
           ctx.strokeStyle = isMeasure
             ? `rgba(255, 255, 255, ${0.13 * fadeTop})`
@@ -1013,7 +1058,7 @@
           const bt = getBT(b);
           const y = this._timeToY(bt, songTime, travelTime);
           if (y < 0 || y > hitY + 12) continue;
-          const isMeasure = (b % 4) === 0;
+          const isMeasure = (b % beatsPerBar) === 0;
           const fadeTop = Math.min(1, y / (hitY * 0.25));
           ctx.strokeStyle = isMeasure
             ? `rgba(255, 255, 255, ${0.13 * fadeTop})`
